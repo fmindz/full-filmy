@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FULL FILMY: Bollywood vs Tollywood</title>
+<meta name="description" content="Film clichés fight inside a movie that is still being shot. Free browser fighting game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2b120f">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FULL FILMY: Bollywood vs Tollywood">
+<meta property="og:description" content="Tera hero mere hero se jeet sakta hai? Free fighting game, no download.">
+<meta property="og:url" content="https://fmindz.github.io/full-filmy/">
+<meta property="og:image" content="https://fmindz.github.io/full-filmy/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--ink:#2b120f;--haldi:#f6b21b;--pink:#e8256f;--green:#0f5a46;--cream:#fff1cf;--sign:Impact,Haettenschweiler,"Arial Narrow Bold","sans-serif-condensed","Roboto Condensed",sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--ink)}
+body{font:600 16px/1.3 "Trebuchet MS","Segoe UI",Roboto,sans-serif;color:var(--cream);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+canvas#g{position:absolute;inset:0;margin:auto;display:block}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto;touch-action:pan-y}
+.b{font-family:var(--sign);font-weight:400;letter-spacing:.02em;text-transform:uppercase;border:4px solid var(--ink);background:var(--haldi);color:var(--ink);padding:9px 20px;font-size:21px;line-height:1.1;box-shadow:0 5px 0 var(--ink);min-height:46px}
+.b:hover{filter:brightness(1.07)}.b:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.b.pink{background:var(--pink);color:#fff}.b.green{background:var(--green);color:var(--cream)}.b.sm{font-size:17px;padding:7px 14px;background:var(--cream);min-height:44px}
+.b[aria-pressed=true]{background:var(--ink);color:var(--haldi)}
+#title{justify-content:flex-end;gap:clamp(8px,2vh,16px)}
+#title .q{font-family:var(--sign);font-weight:400;font-size:clamp(20px,3.6vh,30px);background:var(--ink);padding:4px 16px}
+#sides{display:flex;gap:16px;width:min(760px,100%)}
+#sides .b{flex:1;font-size:clamp(26px,6.4vh,50px);padding:clamp(8px,2vh,18px) 8px;transform:rotate(-1deg)}#sides .b+.b{transform:rotate(1deg)}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#pick,#over,#pause,#snack{background:rgba(43,18,15,.8)}
+h2{font-family:var(--sign);font-weight:400;text-transform:uppercase;font-size:clamp(24px,5.4vh,40px);line-height:1.05;color:var(--haldi)}
+#pick{gap:clamp(6px,1.6vh,14px);justify-content:safe center}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(1000px,100%)}
+.card{position:relative;border:4px solid var(--ink);background:var(--cream);color:var(--ink);text-align:left;padding:0;overflow:hidden;display:flex;flex-direction:column}
+.card .art{height:clamp(84px,24vh,190px);position:relative;overflow:hidden}.card .art canvas{position:absolute;height:100%;bottom:0;left:50%;transform:translateX(-50%)}
+.card.bolly .art{background:var(--pink)}.card.tolly .art{background:var(--green)}
+.card b{font-family:var(--sign);font-weight:400;font-size:clamp(17px,3vh,23px);line-height:1.1;padding:7px 10px 0}.card span{font-size:13.5px;line-height:1.25;padding:2px 10px 8px}
+.tag{position:absolute;top:6px;font-family:var(--sign);font-weight:400;font-size:17px;background:var(--ink);color:var(--haldi);padding:2px 9px;font-style:normal}.tag.p1{left:6px}.tag.p2{right:6px;color:#8fe3ff}
+.opts{display:flex;gap:8px 22px;flex-wrap:wrap;justify-content:center;align-items:center}.opts>div{display:flex;gap:6px;align-items:center}
+.keys{font-size:14px;max-width:900px;text-align:center}
+kbd{font:700 13px/1 Consolas,monospace;background:var(--cream);color:var(--ink);border-radius:3px;padding:3px 6px;margin:0 1px;display:inline-block}
+#pause{justify-content:safe center;gap:12px;z-index:6}
+#snack{justify-content:safe center;gap:14px;z-index:3}
+#snack .cards{grid-template-columns:repeat(3,1fr);width:min(720px,100%)}#snack .card{align-items:center;text-align:center;padding:10px;font-size:clamp(34px,10vh,64px);line-height:1.2}#snack .card b{padding:0}#snack .card span{padding:2px 0}
+#bar{width:min(720px,100%);height:12px;border:3px solid var(--ink);background:var(--cream)}#bar i{display:block;height:100%;background:var(--pink)}
+#over{flex-direction:row;justify-content:safe center;gap:clamp(14px,4vw,48px);z-index:4}
+#over canvas{height:min(88vh,860px);max-width:46vw;object-fit:contain;transform:rotate(-1.5deg);box-shadow:0 0 0 5px var(--ink),10px 12px 0 rgba(0,0,0,.35)}
+#acts{display:flex;flex-direction:column;gap:12px;width:min(360px,46vw)}#acts .big{font-size:clamp(22px,5vh,30px);padding:14px}#acts p{font-size:15px}
+.hud{position:absolute;z-index:2}
+#ib{top:max(8px,env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:center;gap:0;pointer-events:none;padding-top:12.2vh}
+#ib button{pointer-events:auto;width:44px;height:44px;display:grid;place-items:center;opacity:.85}#ib svg{width:26px;height:26px;fill:var(--cream);stroke:var(--ink);stroke-width:2.5;paint-order:stroke}
+#hint{left:0;right:0;bottom:12px;text-align:center;pointer-events:none}#hint span{display:inline-block;background:var(--ink);color:var(--cream);font-size:19px;padding:7px 18px}
+#moves{left:max(12px,env(safe-area-inset-left));top:clamp(110px,24vh,170px);background:rgba(43,18,15,.86);padding:10px 14px;font-size:14.5px;line-height:1.75;pointer-events:none}#moves div.ok{color:var(--haldi)}#moves div.ok::after{content:" ✓"}
+#touch{inset:0;pointer-events:none;z-index:2}
+#stick{position:absolute;left:0;bottom:0;width:42%;height:62%;pointer-events:auto;touch-action:none}
+#base{position:absolute;width:124px;height:124px;border-radius:50%;border:4px solid rgba(255,241,207,.65);background:rgba(43,18,15,.35);left:calc(26px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom))}
+#knob{position:absolute;left:34px;top:34px;width:48px;height:48px;border-radius:50%;background:var(--cream);opacity:.85}
+#pad{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:252px;height:206px}
+#pad button{position:absolute;pointer-events:auto;touch-action:none;width:74px;height:74px;border-radius:50%;border:4px solid var(--ink);background:var(--cream);color:var(--ink);font:400 16px/1 var(--sign);opacity:.88}
+#pad button.dn{transform:scale(.92);filter:brightness(.8)}#pad .p{right:84px;bottom:0;background:var(--haldi)}#pad .k{right:0;bottom:34px;background:var(--pink);color:#fff}#pad .b_{right:168px;bottom:14px}#pad .g{right:76px;bottom:82px}#pad .s{right:0;bottom:118px;background:#8d8378}#pad .s.on{background:#ffe34d;animation:pu .5s infinite alternate}#pad .c{right:158px;bottom:96px;width:58px;height:58px;font-size:15px}#pad .c.off{opacity:.3}
+#pad .hint{animation:pu .45s infinite alternate}@keyframes pu{to{box-shadow:0 0 0 9px #ffffffb0}}
+#rot{position:absolute;inset:0;background:var(--pink);z-index:9;display:none;place-items:center;text-align:center;font-family:var(--sign);font-weight:400;font-size:34px;line-height:1.2;padding:30px}
+@media (max-height:430px){.card span{font-size:12px;padding-bottom:4px}.opts .b.sm,.opts .b{font-size:15px;padding:4px 10px;min-height:38px}.keys{display:none}.b{box-shadow:0 3px 0 var(--ink)}body.touch #moves{font-size:11.5px;line-height:1.45;top:58px;columns:2;padding:5px 10px}#acts{gap:8px}}
+@media (orientation:portrait){body.touch #rot{display:grid}}
+@media (max-width:760px) and (orientation:portrait){.cards{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){#pad *{animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="g"></canvas>
+<div id="ib" class="hud" hidden><button id="pbtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M4 3h6v18H4zM14 3h6v18h-6z"/></svg></button></div>
+<div id="moves" class="hud" hidden></div>
+<div id="hint" class="hud" hidden><span></span></div>
+<div id="touch" class="hud" hidden>
+  <div id="stick"><div id="base"><div id="knob"></div></div></div>
+  <div id="pad"><button class="p" data-k="P">PUNCH</button><button class="k" data-k="K">KICK</button><button class="b_" data-k="B">BLOCK</button><button class="g" data-k="G">GRAB</button><button class="s" data-k="S">SUPER</button><button class="c" data-k="C">CUT!</button></div>
+</div>
+<section id="title" class="scr" hidden>
+  <div class="q" id="ask">Bollywood or Tollywood?</div>
+  <div id="sides"><button class="b pink" data-side="bolly">Bollywood</button><button class="b green" data-side="tolly">Tollywood</button></div>
+  <div class="row"><button class="b sm" data-go="cpu">Choose fighters</button><button class="b sm" data-go="duel" id="duelb">2 players</button><button class="b sm" data-go="practice">Rehearsal</button><button class="b sm" data-set="sound"></button></div>
+</section>
+<section id="pick" class="scr" hidden>
+  <h2 id="ph"></h2><div class="cards" id="cards"></div>
+  <div class="opts"><div id="stages"></div><div id="levels"></div></div>
+  <div class="row"><button class="b sm" id="pback">Back</button><button class="b pink" id="start">Roll camera!</button></div>
+  <div class="keys" id="keys"></div>
+</section>
+<section id="snack" class="scr" hidden><h2>Interval! Pick a snack</h2><div id="bar"><i></i></div><div class="cards" id="snacks"></div><p id="sready"></p></section>
+<section id="over" class="scr" hidden><canvas id="poster" width="1080" height="1920"></canvas><div id="acts"><h2 id="oh"></h2><p id="op"></p><button class="b green big" id="share">Share on WhatsApp</button><button class="b" id="again">Rematch</button><button class="b sm" id="save">Save poster</button><button class="b sm" id="home">Change fighters</button></div></section>
+<section id="pause" class="scr" hidden><h2>Chai break</h2><button class="b pink" id="res">Resume</button><div class="row"><button class="b sm" data-set="sound"></button><button class="b sm" data-set="shake"></button><button class="b sm" data-set="fair"></button></div><div class="keys" id="pkeys"></div><button class="b sm" id="quit">Leave the set</button></section>
+<div id="rot">Phone ghumao!<br>This film is in widescreen.</div>
+<script src="data.js"></script><script src="sim.js"></script><script src="cpu.js"></script><script src="art.js"></script><script src="sound.js"></script><script src="game.js"></script>
+</body>
+</html>
