@@ -1,7 +1,7 @@
 'use strict';
 /* The page around the fight: loop, controls, HUD, commentary, menus and the result poster. */
 (() => {
-const D = globalThis.FF, S = globalThis.Sim, A = globalThis.Art, Snd = globalThis.Snd, Y = globalThis.Daily, I = S.I, C = A.C;
+const D = globalThis.FF, S = globalThis.Sim, A = globalThis.Art, Snd = globalThis.Snd, Y = globalThis.Daily, Real = globalThis.Real, I = S.I, C = A.C;
 const $ = (id) => document.getElementById(id), all = (q) => [...document.querySelectorAll(q)];
 const cv = $('g'), c = cv.getContext('2d', { alpha: false }), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -22,7 +22,7 @@ const LABEL = { sound: ['Sound: off', 'Sound: on'], shake: ['Screen shake: off',
 const labels = () => all('[data-set]').forEach((b) => { b.textContent = LABEL[b.dataset.set][+cfg[b.dataset.set]]; });
 
 /* ---------- View ---------- */
-let vw = 1280, scale = 1, quality = Math.min(2, window.devicePixelRatio || 1), slowFrames = 0;
+let vw = 1280, scale = 1, quality = Math.min(2, window.devicePixelRatio || 1), slowFrames = 0, plain = false; // plain: a slow phone loses the edge light first, then sharpness
 function size() {
   const w = innerWidth, h = innerHeight; vw = clamp(720 * w / h, 960, 1600); const k = Math.min(w / vw, h / 720);
   cv.style.width = vw * k + 'px'; cv.style.height = 720 * k + 'px'; cv.width = Math.round(vw * k * quality); cv.height = Math.round(720 * k * quality); scale = cv.height / 720;
@@ -40,7 +40,7 @@ function startMatch(o) {
   const seed = (Math.random() * 4294967295) >>> 0, dua = daily && mercy();
   sim = S.create({ a: st.a, b: st.b, stage: st.stage, mode: st.mode, fair: cfg.fair, seed, twist: daily ? daily.twist : '', gentle: ease || dua ? 1 : 0, boost: first ? 1 : 0 });
   cpu = st.mode === 'cpu' ? CPU.make(1, st.level, seed ^ 77, ease) : null;
-  anims = sim.a.map((f) => A.makeAnim(f.id)); parts = []; flashes = []; pops = bubble = line = null; lineAt = -999; used = new Set(); streak = [0, 0]; done = {}; hint = first ? 1 : 0; overT = 0; cam = 800 - vw / 2; paused = false; $('pause').hidden = true; keys.clear(); padBits = stickBits = 0;
+  anims = sim.a.map((f) => A.makeAnim(f.id)); parts = []; flashes = []; Real.reset(st.stage); pops = bubble = line = null; lineAt = -999; used = new Set(); streak = [0, 0]; done = {}; hint = first ? 1 : 0; overT = 0; cam = 800 - vw / 2; paused = false; $('pause').hidden = true; keys.clear(); padBits = stickBits = 0;
   if (st.mode === 'practice') moveList(); show('fight'); Snd.music(st.stage); handle(sim.ev); sim.ev = []; if (daily) { const w = D.TWISTS[daily.twist]; line = { text: `${w.name}! ${w.text}`, t: 0 }; }
 }
 
@@ -53,7 +53,7 @@ function director(key, force) {
 }
 const human = (i) => i === 0 || setup.mode === 'duel';
 function handle(ev) {
-  for (const e of ev) switch (e.type) {
+  for (const e of ev) { Real.on(e, sim); switch (e.type) {
     case 'round': if (sim.round === 1) { Snd.play('sting', sim.a[0].id); say(0, sim.a[0].d.entry, 74); } else pop(e.climax ? 'CLIMAX!' : 'ROUND ' + e.n, vw / 2, 300, 120, C.haldi, 75); break;
     case 'fight': pop('ACTION!', vw / 2, 300, 130, C.haldi, 44); Snd.play('board'); director('round'); break;
     case 'move': Snd.play('swing'); if (e.i === 0) tick(e.key); if (e.key === 'fP' && sim.a[e.i].id === 'seeti') setTimeout(() => Snd.play('whistle'), 150); if (e.key === 'fK' && sim.a[e.i].id === 'sher') setTimeout(() => Snd.play('roar'), 160); { const n = (sim.a[e.i].d.moves[e.key] || {}).snd; if (n) setTimeout(() => Snd.play(n), 160); } break;
@@ -61,9 +61,9 @@ function handle(ev) {
     case 'land': if (!e.soft) { Snd.play('land'); dust(sim.a[e.i].x, 0, 9); } else dust(sim.a[e.i].x, 0, 3); break;
     case 'hit': {
       sim.a[e.i].dazed = e.key === 'dP' && e.n === 1 && sim.a[e.by].id === 'sher';
-      const heavy = e.key === 'S' ? 3 : e.dmg >= 75 || e.key === 'grab' ? 2 : 1; Snd.play('hit', heavy); shake = Math.max(shake, [0, 4, 9, 20][heavy]); cheer = 30 * heavy; sparks(e.x, e.y, 5 + heavy * 6); flashes.push({ x: e.x, y: e.y, r: 34 + heavy * 22, t: 0, col: heavy > 1 ? C.haldi : '#fff8e0', rot: Math.random() * 6 });
+      const heavy = e.key === 'S' ? 3 : e.dmg >= 75 || e.key === 'grab' ? 2 : 1; Snd.play('hit', heavy); shake = Math.max(shake, [0, 4, 9, 20][heavy]); cheer = 30 * heavy; if (heavy > 1) sparks(e.x, e.y, heavy * 4);
       streak[e.by] = 0; const by = sim.a[e.by];
-      if (e.n >= 3) { pop(e.n + ' HITS!', e.x - cam, 250, 74, '#fff'); director('combo'); } else if (heavy > 1 && e.key !== 'grab') pop(Math.random() < .3 ? pick(D.STAMPS) : pick(D.HITS[by.d.side]), e.x - cam, 250, 70, heavy > 2 ? C.haldi : pick([C.haldi, '#ff7eac', '#fff']));
+      if (e.n >= 3) { pop(e.n + ' HITS!', onX(e.x - cam), 250, 74, '#fff'); director('combo'); } else if (heavy > 1 && e.key !== 'grab') pop(Math.random() < .3 ? pick(D.STAMPS) : pick(D.HITS[by.d.side]), onX(e.x - cam), 250, 70, heavy > 2 ? C.haldi : pick([C.haldi, '#ff7eac', '#fff']));
       if (e.i === 0 || setup.mode !== 'cpu') { const v = sim.a[e.i]; if (v.hp > 0 && v.hp < 200) director('low'); } if (hint === 1 && e.by === 0) hint = 2; break;
     }
     case 'first': director('first'); break;
@@ -76,18 +76,18 @@ function handle(ev) {
     case 'tech': pop('NICE TRY!', vw / 2, 260, 64, '#9fe4ff'); Snd.play('block'); break;
     case 'super': say(e.i, sim.a[e.i].d.setup, 50); if (sim.a[e.i].supers === 1) Snd.play('voice', sim.a[e.i].id + 'Super', true); tick('S', e.i); Snd.play('board'); if (hint === 3 && e.i === 0) hint = 0; break;
     case 'cine': pop(sim.a[e.i].d.moves.S.name.toUpperCase(), vw / 2, 170, 104, C.haldi, 62); Snd.play({ prem: 'violin', seeti: 'siren', seenu: 'slow', kobbari: 'thunder', }[sim.a[e.i].id] || 'drop', e.len < 100); break;
-    case 'throw': Snd.play('swing'); break; case 'deflect': Snd.play('pop'); pop(({ cape: 'PARDA!', gamcha: 'WAPAS LE!' }[sim.a[e.i].id] || 'SAANS!'), sim.a[e.i].x - cam, 260, 60, '#a7dfe0'); break;
-    case 'taav': Snd.play('ready'); pop('TAAV!', sim.a[e.i].x - cam, 250, 60, C.haldi); break;
+    case 'throw': Snd.play('swing'); break; case 'deflect': Snd.play('pop'); pop(({ cape: 'PARDA!', gamcha: 'WAPAS LE!' }[sim.a[e.i].id] || 'SAANS!'), onX(sim.a[e.i].x - cam), 260, 60, '#a7dfe0'); break;
+    case 'taav': Snd.play('ready'); pop('TAAV!', onX(sim.a[e.i].x - cam), 250, 60, C.haldi); break;
     case 'plant': Snd.play('pop'); break; case 'pop': Snd.play('pop'); sparks(e.x, e.y, 10, e.kind === 'coco' ? ['#7a4a22', '#fff8ea'] : [C.red, C.haldi]); break;
     case 'ready': if (human(e.i)) Snd.play('ready'); if (e.i === 0) director('ready'); if (hint && e.i === 0) hint = 3; break;
-    case 'heal': pop('NARIYAL PAANI!', sim.a[e.i].x - cam, 250, 54, '#9df0a8'); break; case 'popcorn': sparks(sim.a[e.i].x, 120, 18, ['#fff8ea', '#ffe07a']); break;
+    case 'heal': pop('NARIYAL PAANI!', onX(sim.a[e.i].x - cam), 250, 54, '#9df0a8'); break; case 'popcorn': sparks(sim.a[e.i].x, 120, 18, ['#fff8ea', '#ffe07a']); break;
     case 'cut': pop('CUT!', vw / 2, 290, 200, '#fff', 40); Snd.play('board'); director('cut', true); break;
     case 'warn': director(e.stage === 'talkies' ? 'jam' : 'spot', true); break; case 'event': if (e.stage === 'talkies') Snd.play('slow'); break;
-    case 'slip': Snd.play('pop'); sparks(e.x, 30, 24, ['#b5682c', '#fff4dc']); pop('CHAI GIR GAYI!', e.x - cam, 250, 66, C.haldi); break;
+    case 'slip': Snd.play('pop'); sparks(e.x, 30, 24, ['#b5682c', '#fff4dc']); pop('CHAI GIR GAYI!', onX(e.x - cam), 250, 66, C.haldi); break;
     case 'ko': pop(e.perfect ? 'PERFECT TAKE!' : e.time ? 'SHIFT OVER!' : 'SCENE OVER!', vw / 2, 280, 116, C.haldi, 70); Snd.play('clap'); director(e.time ? 'time' : e.perfect ? 'perfect' : e.comeback ? 'comeback' : 'round', e.time || e.perfect || e.comeback); break;
     case 'interval': openSnacks(); break; case 'pick': Snd.play('tick'); if (setup.mode === 'duel') $('sready').textContent = sim.a.map((f, i) => `P${i + 1}: ${f.ready ? 'ready' : 'choosing'}`).join('   '); break;
     case 'over': overT = 1; break;
-  }
+  } }
 }
 const dust = (x, y, n) => { for (let i = 0; i < n; i++) parts.push({ x, y: y + 4, vx: (Math.random() - .5) * 7, vy: Math.random() * 2.4, g: .05, r: 7 + Math.random() * 9, t: 0, life: 24, col: '#d8b28a', kind: 0 }); };
 const sparks = (x, y, n, cols = [C.haldi, C.pink, '#fff8e0', '#8fe3ff']) => { for (let i = 0; i < n && parts.length < 170; i++) parts.push({ x, y, vx: (Math.random() - .5) * 15, vy: Math.random() * 10 - 2, g: .5, r: 4 + Math.random() * 6, t: 0, life: 34, col: pick(cols), kind: 1 + (i & 1) }); };
@@ -139,7 +139,7 @@ function tick(k, i = 0) { if (i !== 0 || setup.mode !== 'practice' || done[k]) r
 let last = 0, acc = 0, tnow = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(100, now - last); last = now;
-  if (screen === 'fight' && !paused && dt > 24 && dt < 90) { if (++slowFrames > 90 && quality > .8) { quality = Math.max(.75, quality * .8); slowFrames = 0; size(); } } else if (slowFrames > 0) slowFrames -= .5;
+  if (screen === 'fight' && !paused && dt > 24 && dt < 90) { if (++slowFrames > 90 && !plain) { plain = true; slowFrames = 0; } else if (slowFrames > 90 && quality > .8) { quality = Math.max(.75, quality * .8); slowFrames = 0; size(); } } else if (slowFrames > 0) slowFrames -= .5;
   acc += dt; let n = 0; while (acc >= 1000 / 60 && n < 6) { acc -= 1000 / 60; n++; update(); } if (n === 6) acc = 0; if (n) draw();
 }
 function update() {
@@ -147,12 +147,14 @@ function update() {
   if (screen !== 'fight' && screen !== 'over') return;
   if (paused || (touch && innerHeight > innerWidth)) return;
   if (screen === 'fight') {
+    // The last blow plays at a third of the speed.
+    if (sim.phase === 'ko' && sim.pt < 16 && tnow % 3 && cfg.shake) return;
     handle(S.step(sim, inputs())); sim.a.forEach((f, i) => A.animate(anims[i], sim, f));
     if (sim.phase === 'intro' && sim.round === 1 && sim.pt === 76 && setup.mode !== 'practice') { say(1, sim.a[1].d.entry, 74); Snd.play('sting', sim.a[1].id); }
     if (sim.phase === 'ko' && sim.pt === 72 && sim.last.w >= 0) { const w = sim.a[sim.last.w]; say(w.i, w.wins >= 2 || sim.climax ? w.d.win : w.d.name + '!', 95); }
     if (sim.phase === 'interval') { const b = $('bar').firstChild; b.style.width = 100 - sim.pt / 3 + '%'; } else if (!$('snack').hidden) $('snack').hidden = true;
     if (overT && ++overT > 20) finish();
-    const mid = (sim.a[0].x + sim.a[1].x) / 2, want = clamp((sim.cine ? sim.cine.x * .6 + mid * .4 : mid) - vw / 2, 0, S.W - vw); cam += (want - cam) * .12; hud();
+    const mid = (sim.a[0].x + sim.a[1].x) / 2, want = clamp((sim.cine ? sim.cine.x * .6 + mid * .4 : mid) - vw / 2, 0, S.W - vw); cam += (want - cam) * .12; Real.tick(sim, vw, cam, cfg.shake, !!bubble); hud();
   }
   shake *= .86; if (cheer > 0) cheer--; if (line && ++line.t > 170) line = null; if (pops && ++pops.t > pops.life) pops = null; if (bubble && ++bubble.t > bubble.life) bubble = null;
   for (const p of parts) { p.t++; p.x += p.vx; p.y = Math.max(0, p.y + p.vy); p.vy -= p.g; p.vx *= .95; } parts = parts.filter((p) => p.t < p.life); for (const f of flashes) f.t++; flashes = flashes.filter((f) => f.t < 9);
@@ -164,31 +166,38 @@ function hud() {
 
 /* ---------- Drawing the match ---------- */
 function person(f, an, x, y, k = 1, face = f.face) { c.save(); c.translate(x, y); c.scale(face * k * (an.o && an.o.flip ? -1 : 1), k); if (an.o) an.o.face = face; A.puppet(c, f.id, an.cur, an.o || { t: tnow }); c.restore(); }
+// Where a fighter stands on screen this frame. A throw moves the caught one around.
+function spot(s, i) {
+  const f = s.a[i], t = s.f; let x = f.x - cam, face = f.face;
+  if (s.thr && s.thr.a !== i) { const g = s.thr.t, a = s.a[s.thr.a]; if (g > 10 && a.id === 'prem') { const w = Math.min(1, (g - 10) / 34) * Math.PI * 4; x = a.x - cam + a.face * (104 + 20 * Math.sin(w)); if (Math.cos(w) < 0) face = -face; } else if (g > 10) x = a.x - cam + a.face * 108; }
+  if (f.st === 'cine' && s.cine && s.cine.t < s.cine.imp) x += Math.sin(t * .9) * 2;
+  if (s.cine && s.cine.a === i && f.id === 'seenu' && s.cine.t / s.cine.len > .25) x -= f.face * (s.cine.t - s.cine.len * .25) * .8;
+  return { x, y: A.GROUND - f.y, face };
+}
+function lightUp(s, i, p) { const an = anims[i], o = an.o || { t: tnow }; o.face = p.face; o.wear = Real.wear(i); Real.light(i, s.a[i].id, an.cur, o, p.x + cam, p.face * (o.flip ? -1 : 1), Math.min(1.5, scale * 1.05), plain); }
 function shadow(x, w) { c.fillStyle = 'rgba(43,18,15,.32)'; c.beginPath(); c.ellipse(x, A.GROUND + 4, w, 12, 0, 0, 7); c.fill(); }
 function draw() {
   c.setTransform(scale, 0, 0, scale, 0, 0); c.lineJoin = c.lineCap = 'round';
   if (screen === 'title' || screen === 'pick') return drawTitle();
-  if (!sim) return; const s = sim, t = s.f, sh = cfg.shake ? shake : 0; c.save(); c.translate((Math.random() - .5) * sh, (Math.random() - .5) * sh);
-  A.backdrop(c, s.stage, cam, vw, t, s); A.cineBack(c, s, cam, vw);
+  if (!sim) return; const s = sim, t = s.f, sh = cfg.shake ? shake : 0, V = Real.view(cfg.shake), at = [spot(s, 0), spot(s, 1)]; at.forEach((p, i) => lightUp(s, i, p));
+  c.save(); c.translate(V.x + (Math.random() - .5) * sh, V.y + (Math.random() - .5) * sh); c.rotate(V.r); c.scale(V.z + Math.abs(V.r) * 1.6, V.z + Math.abs(V.r) * 1.6); c.translate(-V.x, -V.y);
+  A.backdrop(c, s.stage, cam, vw, t, s); Real.behind(c, s, cam, vw, t); Real.floor(c, s, cam, vw, t); A.cineBack(c, s, cam, vw); s.a.forEach((f, i) => Real.shadow(c, i, f, at[i].x, f.big || 1));
   for (const tr of s.traps) { const x = tr.x - cam; shadow(x, 20); A.coco(c, x, A.GROUND - 9, .95, 0); A.cut(c, A.P(`M${x} ${A.GROUND - 24} q-16 -16 -22 -4 q12 0 22 4 q6 -20 22 -10 q-12 2 -22 10Z`), '#2f9a4d', null, 3); }
   const e = s.evt; if (e && e.on && !e.done && s.stage === 'set') { const x = e.x - cam; shadow(x, 26); c.save(); c.translate(x, A.GROUND - 192); if (e.slip) { c.translate(0, 165); c.rotate(-1.4); c.translate(0, -165); } c.drawImage(A.sprites().spot[Math.floor(t / 9) & 1], -50, 0); c.restore(); }
   const order = s.a[0].st === 'attack' || s.a[0].st === 'win' ? [1, 0] : [0, 1];
   for (const i of order) {
-    const f = s.a[i], an = anims[i]; let x = f.x - cam, y = A.GROUND - f.y, face = f.face;
-    if (s.thr && s.thr.a !== i) { const g = s.thr.t, a = s.a[s.thr.a]; if (g > 10 && a.id === 'prem') { const w = Math.min(1, (g - 10) / 34) * Math.PI * 4; x = a.x - cam + a.face * (104 + 20 * Math.sin(w)); if (Math.cos(w) < 0) face = -face; } else if (g > 10) x = a.x - cam + a.face * 108; }
-    if (f.st === 'cine' && s.cine && s.cine.t < s.cine.imp) x += Math.sin(t * .9) * 2;
-    if (s.cine && s.cine.a === i && f.id === 'seenu' && s.cine.t / s.cine.len > .25) x -= f.face * (s.cine.t - s.cine.len * .25) * .8;
-    shadow(x, 46 - Math.min(24, f.y * .12)); effects(s, f, x, true); if (f.shield > 0) { c.strokeStyle = 'rgba(246,178,27,.8)'; c.lineWidth = 6; c.beginPath(); c.ellipse(x, y - 125, 84, 140, 0, 0, 7); c.stroke(); }
-    person(f, an, x, y, f.big || 1, face); effects(s, f, x, false);
+    const f = s.a[i], { x, y } = at[i];
+    effects(s, f, x, true); if (f.shield > 0) { c.strokeStyle = 'rgba(246,178,27,.8)'; c.lineWidth = 6; c.beginPath(); c.ellipse(x, y - 125, 84, 140, 0, 0, 7); c.stroke(); }
+    Real.paste(c, i, x, y, f.big || 1); effects(s, f, x, false);
     if (f.st === 'hit' && f.dazed) for (let j = 0; j < 4; j++) { const a = t * .12 + j * 1.571; A.sign(c, '★', x - f.face * 26 + Math.cos(a) * 48, y - 292 + Math.sin(a) * 12, 30, C.haldi, { skew: 0 }); }
   }
   for (const p of s.proj) { const x = p.x - cam, y = A.GROUND - p.y; if (p.kind === 'curl') { A.curlBall(c, x, y, 25, p.t * .16 * Math.sign(p.vx)); continue; } if (p.kind === 'rose') { c.save(); c.translate(x, y); c.rotate(p.vx > 0 ? 1.57 : -1.57); c.strokeStyle = '#1d7a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, 44); c.stroke(); A.rose(c, 0, -4, 1.35); c.restore(); if (p.fast) A.sign(c, '♪', x - Math.sign(p.vx) * 60, y - 26, 40, C.haldi); } else A.coco(c, x, y, 1.2, p.t * .22); }
   if (s.cine) A.cineFront(c, s, cam);
-  if (s.cine && s.cine.t >= s.cine.imp) { const v = s.a[1 - s.cine.a]; A.boom(c, v.x - cam, A.GROUND - 70, clamp((s.cine.t - s.cine.imp) / 20, 0, 1)); }
+  if (s.cine && s.cine.t >= s.cine.imp) { const v = s.a[1 - s.cine.a]; Real.blast(c, v.x - cam, A.GROUND - 70, clamp((s.cine.t - s.cine.imp) / 20, 0, 1)); }
   for (const f of flashes) A.burst(c, f.x - cam, A.GROUND - f.y, f.r * (.6 + Math.min(1, f.t / 3) * .5), f.col, f.rot);
   for (const p of parts) { c.globalAlpha = 1 - p.t / p.life; c.fillStyle = p.col; const x = p.x - cam, y = A.GROUND - p.y; c.beginPath(); if (p.kind === 1) { c.save(); c.translate(x, y); c.rotate(p.t * .3); c.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); c.restore(); } else { c.arc(x, y, p.r * (p.kind ? .7 : 1 + p.t * .03), 0, 7); c.fill(); } } c.globalAlpha = 1;
-  A.foreground(c, s.stage, cam, vw, t, cheer / 30);
-  if (s.flash) { c.fillStyle = 'rgba(20,6,14,.45)'; c.fillRect(-20, -20, vw + 40, 760); const f = s.a[s.flash.i], z = clamp(s.flash.t / 10, 0, 1); person(f, anims[f.i], f.x - cam, A.GROUND - f.y, (f.big || 1) + .12 * z); }
+  Real.front(c, s, cam, vw, t); A.foreground(c, s.stage, cam, vw, t, cheer / 30); Real.hall(c, cam, vw, t);
+  if (s.flash) { c.fillStyle = 'rgba(20,6,14,.45)'; c.fillRect(-20, -20, vw + 40, 760); const f = s.a[s.flash.i], z = clamp(s.flash.t / 10, 0, 1); Real.paste(c, f.i, at[f.i].x, at[f.i].y, (f.big || 1) + .12 * z); }
   if (s.jam) { c.strokeStyle = 'rgba(255,245,210,.35)'; c.lineWidth = 2; for (let i = 0; i < 5; i++) { const x = (i * 311 + Math.floor(t / 5) * 97) % vw; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 6, 720); c.stroke(); } c.fillStyle = 'rgba(150,90,20,.16)'; c.fillRect(0, 0, vw, 720); }
   c.restore(); bars(s); words();
 }
@@ -230,10 +239,11 @@ function bars(s) {
   const n = s.mode === 'practice' ? '∞' : Math.max(0, Math.ceil(s.clock / 60)); c.fillStyle = n < 11 ? C.red : A.INK; c.font = '40px ' + A.FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, x, 50);
 }
 const faces = {}; const portrait = (id, m) => faces[id + m] || (faces[id + m] = A.face(id, 180, 150, m));
+const onX = (x) => { const V = Real.view(false); return V.x + (x - V.x) * V.z; }, onY = (y) => { const V = Real.view(false); return V.y + (y - V.y) * V.z; };
 function words() {
-  if (line) { const a = Math.min(1, line.t / 8, (170 - line.t) / 10); c.globalAlpha = Math.max(0, a); c.font = '600 21px "Trebuchet MS","Segoe UI",Roboto,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(line.text).width + 74, x = vw / 2 - w / 2, y = 196; c.fillStyle = A.INK; c.fillRect(x, y - 19, w, 38); c.save(); c.translate(x + 26, y); A.cut(c, A.P('M-12 -5 L8 -13 L8 13 L-12 5Z'), C.haldi, null, 0); c.fillStyle = C.haldi; c.fillRect(-8, 5, 6, 9); c.restore(); c.fillStyle = C.cream; c.fillText(line.text, vw / 2 + 18, y + 1); c.globalAlpha = 1; }
-  if (pops) { const p = pops, k = p.t < 6 ? 1.7 - p.t * .117 : 1; c.globalAlpha = clamp((p.life - p.t) / 7, 0, 1); A.sign(c, p.text, clamp(p.x, Math.min(vw / 2, 30 + p.text.length * p.size * .25), Math.max(vw / 2, vw - 30 - p.text.length * p.size * .25)), p.y, p.size * k, p.col, { rot: p.rot, max: vw * .82 }); c.globalAlpha = 1; }
-  if (bubble) { const f = sim.a[bubble.f], x0 = f.x - cam; c.font = '600 24px "Trebuchet MS","Segoe UI",Roboto,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(bubble.text).width + 44, x = clamp(x0, w / 2 + 12, vw - w / 2 - 12), y = 272 - Math.min(60, f.y * .4), k = Math.min(1, bubble.t / 6); c.save(); c.translate(x, y + 60); c.scale(k, k); c.translate(-x, -y - 60); const tx = clamp(x0 + f.face * 12, x - w / 2 + 30, x + w / 2 - 30); A.cut(c, A.P(`M${x - w / 2} ${y - 26} h${w} v52 H${tx + 14} l${f.face * 2 - 14} 24 l-10 -24 H${x - w / 2}Z`), '#fffaf0', null, 5); c.fillStyle = A.INK; c.fillText(bubble.text, x, y + 1); c.restore(); }
+  if (line) { const a = Math.min(1, line.t / 8, (170 - line.t) / 10); c.globalAlpha = Math.max(0, a); c.font = '600 21px "Trebuchet MS","Segoe UI",Roboto,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(line.text).width + 74, x = vw / 2 - w / 2, y = 150; c.fillStyle = A.INK; c.fillRect(x, y - 19, w, 38); c.save(); c.translate(x + 26, y); A.cut(c, A.P('M-12 -5 L8 -13 L8 13 L-12 5Z'), C.haldi, null, 0); c.fillStyle = C.haldi; c.fillRect(-8, 5, 6, 9); c.restore(); c.fillStyle = C.cream; c.fillText(line.text, vw / 2 + 18, y + 1); c.globalAlpha = 1; }
+  if (pops) { const p = pops, k = p.t < 6 ? 1.7 - p.t * .117 : 1; c.globalAlpha = clamp((p.life - p.t) / 7, 0, 1); A.sign(c, p.text, clamp(p.x, Math.min(vw / 2, 30 + p.text.length * p.size * .25), Math.max(vw / 2, vw - 30 - p.text.length * p.size * .25)), p.y >= 240 && p.y <= 300 ? clamp(onY(p.y), (p.size < 100 ? 208 : 232) + (line ? 18 : 0), p.y) : p.y, p.size * k, p.col, { rot: p.rot, max: vw * .82 }); c.globalAlpha = 1; }
+  if (bubble) { const f = sim.a[bubble.f], x0 = onX(f.x - cam); c.font = '600 24px "Trebuchet MS","Segoe UI",Roboto,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(bubble.text).width + 44, x = clamp(x0, w / 2 + 12, vw - w / 2 - 12), y = onY(272) - Math.min(60, f.y * .4), k = Math.min(1, bubble.t / 6); c.save(); c.translate(x, y + 60); c.scale(k, k); c.translate(-x, -y - 60); const tx = clamp(x0 + f.face * 12, x - w / 2 + 30, x + w / 2 - 30); A.cut(c, A.P(`M${x - w / 2} ${y - 26} h${w} v52 H${tx + 14} l${f.face * 2 - 14} 24 l-10 -24 H${x - w / 2}Z`), '#fffaf0', null, 5); c.fillStyle = A.INK; c.fillText(bubble.text, x, y + 1); c.restore(); }
 }
 
 /* ---------- Title ---------- */

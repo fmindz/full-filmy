@@ -9,10 +9,19 @@ const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v < a ? a : v >
 const sheet = (w, h, fn) => { const k = document.createElement('canvas'); k.width = w; k.height = h; fn(k.getContext('2d')); return k; };
 let seed = 7; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
+// Light on the puppets. LIT is the side the lamp is on (-1 to 1), LINE thins the ink, ROLL is the half width of the part being drawn.
+let LIT = -.6, LINE = .62, ROLL = 0; const rolls = {};
+const lit = (side, line) => { LIT = side || -.6; LINE = line; };
+function roll(c, path) {
+  const q = Math.round(LIT * 4) / 4 || .25, k = ROLL + '|' + q; let g = rolls[k];
+  if (!g) { const d = Math.sign(q) * ROLL, m = Math.abs(q); g = rolls[k] = c.createLinearGradient(d, -ROLL * .25, -d, ROLL * .25); g.addColorStop(0, `rgba(255,232,190,${.12 + .2 * m})`); g.addColorStop(.38, 'rgba(255,232,190,0)'); g.addColorStop(.56, 'rgba(40,10,30,0)'); g.addColorStop(1, `rgba(40,10,30,${.26 + .24 * m})`); }
+  c.fillStyle = g; c.fill(path);
+}
 // One paper cut-out: flat colour, a painted shadow on the back edge, thick ink outline.
 function cut(c, path, fill, shade, lw = 4.5, ox = 6, oy = -5) {
   if (shade) { c.fillStyle = shade; c.fill(path); c.save(); c.clip(path); c.translate(ox, oy); c.fillStyle = fill; c.fill(path); c.restore(); } else { c.fillStyle = fill; c.fill(path); }
-  if (lw) { c.lineWidth = lw; c.strokeStyle = INK; c.lineJoin = c.lineCap = 'round'; c.stroke(path); }
+  if (ROLL && shade) roll(c, path);
+  if (lw) { c.lineWidth = lw * LINE; c.strokeStyle = INK; c.lineJoin = c.lineCap = 'round'; c.stroke(path); }
 }
 const P = (d) => new Path2D(d);
 const ell = (x, y, a, b, rot = 0) => { const p = new Path2D(); p.ellipse(x, y, a, b, rot, 0, TAU); return p; };
@@ -20,7 +29,7 @@ const limbCache = {};
 function limb(c, len, w1, w2, fill, shade) {
   const k = len + '|' + w1 + '|' + w2; let p = limbCache[k];
   if (!p) { p = limbCache[k] = new Path2D(); p.moveTo(-w1, 0); p.arc(0, 0, w1, Math.PI, 0); p.lineTo(w2, len); p.arc(0, len, w2, 0, Math.PI); p.closePath(); }
-  cut(c, p, fill, shade, 4.5, 4, 0);
+  const was = ROLL; ROLL = Math.round(Math.max(w1, w2)); cut(c, p, fill, shade, 4.5, 4, 0); ROLL = was;
 }
 const pin = (c) => { c.fillStyle = '#e9b949'; c.beginPath(); c.arc(0, 0, 3, 0, TAU); c.fill(); c.lineWidth = 1.5; c.strokeStyle = INK; c.stroke(); };
 
@@ -256,8 +265,11 @@ function puppet(c, id, p, o = {}) {
     q.moveTo(-23, -8); q.lineTo(22, -8); q.quadraticCurveTo(28 + kx(fr) * .4, 10, kx(fr) + 19, ky(fr) + 6); q.quadraticCurveTo(4, 60, kx(bk) - 20, ky(bk) + 6); q.closePath(); cut(c, q, '#f7efe0', '#c9b991');
     c.save(); c.clip(q); c.lineWidth = 5; for (let i = -8; i < 9; i++) { c.strokeStyle = i % 2 ? '#1f6fa8' : C.green; c.beginPath(); c.moveTo(i * 13, -20); c.lineTo(i * 15, 90); c.stroke(); c.beginPath(); c.moveTo(-90, i * 13 + 40); c.lineTo(90, i * 13 + 34); c.stroke(); } c.restore(); c.lineWidth = 4.5; c.strokeStyle = INK; c.stroke(q);
   }
-  c.rotate(p[0] * R); cut(c, TORSO[id], L.top, L.topD); dress(c, id, t, o);
-  c.save(); c.translate(3, -L.T); cut(c, P('M-9 8 L-8 -12 L12 -12 L13 8Z'), L.skinD, null, 3.5); c.rotate(p[1] * R); c.translate(-2, -6); HEAD[id](c, o.mood || 'n', t, o);
+  c.rotate(p[0] * R); ROLL = 42; cut(c, TORSO[id], L.top, L.topD);
+  // Cloth pulls towards the waist as he leans.
+  if (id !== 'kobbari') { c.save(); c.clip(TORSO[id]); c.lineWidth = 2.6; const q = p[0] * .5; for (let i = 0; i < 4; i++) { const y = -L.T * .72 + i * L.T * .2; c.strokeStyle = i % 2 ? 'rgba(255,240,210,.22)' : 'rgba(40,10,30,.24)'; c.beginPath(); c.moveTo(-40, y - q); c.quadraticCurveTo(-14, y + 12 + q, 6 + i * 3, y + 4 - q * .5); c.stroke(); } c.restore(); }
+  dress(c, id, t, o); if (o.wear) scuffs(c, id, o.wear);
+  c.save(); c.translate(3, -L.T); cut(c, P('M-9 8 L-8 -12 L12 -12 L13 8Z'), L.skinD, null, 3.5); c.rotate(p[1] * R); c.translate(-2, -6); ROLL = 36; HEAD[id](c, o.mood || 'n', t, o); ROLL = 0; if (o.wear) patches(c, o.wear, t);
   if (o.whistle) { c.save(); c.translate(26, -20); ITEM.whistle(c); c.restore(); }
   if (o.chalaan) { c.save(); c.translate(6, -66); c.rotate(-.1); c.scale(o.face || 1, 1); cut(c, P('M-25 -18 h50 v46 h-50Z'), '#fff', null, 3.5); c.fillStyle = C.red; c.font = '16px ' + FONT; c.fillText('₹₹₹', -16, 4); c.fillText('FINE', -14, 21); c.restore(); }
   if (o.held) EX[o.held].held(c, t);
@@ -268,7 +280,19 @@ function puppet(c, id, p, o = {}) {
   if (id === 'prem') cut(c, P(`M-20 ${-L.T - 14} Q4 ${-L.T - 2} 24 ${-L.T - 14} L26 ${-L.T + 4} Q4 ${-L.T + 16} -22 ${-L.T + 3}Z`), C.haldi, '#c57f0c');
   arm(c, id, p[2], p[3], -sx * .7, -L.T + 10, true, o);
   c.restore();
-  if (id === 'kobbari' && o.cloud !== false) { c.save(); c.translate(-4, -hip - L.T - 158 - p[11]); c.globalAlpha = .95 * (1 - lie); cloud(c, t); c.restore(); }
+  if (id === 'kobbari' && o.cloud !== false) { c.save(); c.translate(-4, -hip - L.T - 158 - p[11]); c.globalAlpha = .95 * Math.max(0, 1 - lie * 1.7); cloud(c, t); c.restore(); }
+}
+// What the fight has done to him so far this round. 1: dust and a scrape. 2: a torn shirt and a plaster. 3: a bandage and sweat.
+function scuffs(c, id, n) {
+  c.save(); c.clip(TORSO[id]); for (const [x, y, a, b, q] of [[-20, -18, 15, 8, .4], [16, -58, 12, 7, -.3], [-12, -66, 8, 5, .2], [22, -20, 11, 6, .7]].slice(0, 1 + n)) { c.fillStyle = 'rgba(116,76,48,.42)'; c.beginPath(); c.ellipse(x, y, a, b, q, 0, TAU); c.fill(); c.fillStyle = 'rgba(214,176,130,.4)'; c.beginPath(); c.ellipse(x + 2, y - 2, a * .6, b * .5, q, 0, TAU); c.fill(); }
+  if (n > 1 && id !== 'kobbari') for (const d of n > 2 ? ['M-36 -44 L-14 -38 L-20 -33 L-6 -28 L-22 -26 L-36 -30Z', 'M12 -30 L30 -24 L20 -20 L32 -12 L16 -15Z'] : ['M-36 -44 L-14 -38 L-20 -33 L-6 -28 L-22 -26 L-36 -30Z']) { const p = P(d); c.fillStyle = LOOK[id].skinD; c.fill(p); c.lineWidth = 2; c.strokeStyle = INK; c.stroke(p); }
+  c.restore();
+}
+function patches(c, n, t) {
+  c.fillStyle = 'rgba(96,52,40,.38)'; c.beginPath(); c.ellipse(-6, -24, 8, 4.5, -.4, 0, TAU); c.fill(); if (n < 2) return;
+  c.save(); c.translate(-5, -30); c.rotate(-.5); for (const a of [0, 1.57]) { c.save(); c.rotate(a); cut(c, P('M-10 -3.6 h20 v7.2 h-20Z'), '#f3cfa2', null, 2.6); c.restore(); } c.restore(); if (n < 3) return;
+  c.save(); c.translate(3, -66); c.rotate(-.12); cut(c, P('M-32 -5 Q2 -14 35 -4 L34 7 Q2 -3 -32 7Z'), '#fbf6ea', '#cfc3ae', 3); c.restore();
+  for (let i = 0; i < 3; i++) { const k = ((t + i * 19) % 57) / 57; c.globalAlpha = 1 - k; c.fillStyle = '#d5f3ff'; c.beginPath(); c.ellipse(-26 - k * 24, -62 + i * 9 + k * k * 44, 2.6, 4.6, .5, 0, TAU); c.fill(); } c.globalAlpha = 1;
 }
 function cloud(c, t) {
   const y = Math.sin(t * .05) * 4, p = new Path2D(); for (const [x, yy, r] of [[-22, 4, 13], [-6, -5, 17], [14, -2, 15], [28, 5, 10]]) { p.moveTo(x + r, yy + y); p.arc(x, yy + y, r, 0, TAU); }
@@ -424,7 +448,7 @@ function buildTalkies() {
   const crowd = sheet(1700, 120, (c) => { let i = 0; for (let x = 10; x < 1690; x += 58, i++) { const h = 36 + (i * 37 % 23); c.fillStyle = i % 3 ? '#1b0710' : '#260b17'; c.beginPath(); c.ellipse(x + 20, 120 - h, 21, 24, 0, 0, TAU); c.fill(); c.fillRect(x - 8, 120 - h + 18, 58, 90); if (i % 7 === 3) { c.beginPath(); c.arc(x + 4, 100 - h, 11, 0, TAU); c.fill(); } if (i % 6 === 1) { c.lineWidth = 11; c.strokeStyle = c.fillStyle; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + 42, 124 - h); c.lineTo(x + 40, 92 - h); c.stroke(); } if (i === 13) { c.fillStyle = '#bfe9ff'; c.fillRect(x + 36, 112 - h, 11, 19); c.fillStyle = 'rgba(191,233,255,.25)'; c.beginPath(); c.arc(x + 32, 118 - h, 26, 0, TAU); c.fill(); } } });
   return { far, mid, floor, crowd };
 }
-const built = {}; const stage = (id) => built[id] || (built[id] = id === 'talkies' ? buildTalkies() : buildSet());
+const built = {}; const stage = (id) => { if (!built[id]) { const w = LINE; LINE = .7; built[id] = id === 'talkies' ? buildTalkies() : buildSet(); LINE = w; } return built[id]; };
 
 function backdrop(c, id, cam, vw, t, s) {
   const S = stage(id); c.drawImage(S.far, -cam * .55, 0);
@@ -488,5 +512,5 @@ function boom(c, x, y, q) { c.save(); c.translate(x, y); c.globalAlpha = 1 - q; 
 function burst(c, x, y, r, col, rot) { const p = new Path2D(); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + rot, d = i % 2 ? r * .5 : r * (.85 + (i * 7 % 5) * .07); p[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d, y + Math.sin(a) * d); } p.closePath(); cut(c, p, col, null, 5); }
 
 const face = (id, w, h, mood = 'n', zoom = 1) => sheet(w, h, (c) => { c.translate(w / 2 - 6 * zoom, h * .97); c.scale(zoom, zoom); c.lineJoin = 'round'; HEAD[id](c, mood, 20); });
-globalThis.Art = { EX, HEAD, TORSO, SPEC, R, TAU, clamp, lerp, ell, eyes, mouth, nose, C, INK, FONT, FLOOR, GROUND, POSE, LOOK, puppet, makeAnim, animate, sign, backdrop, foreground, cineBack, cineFront, boom, burst, rose, coco, locket, curtain, cut, P, sheet, sprites, stage, face, taunt, daub };
+globalThis.Art = { lit, limb, EX, HEAD, TORSO, SPEC, R, TAU, clamp, lerp, ell, eyes, mouth, nose, C, INK, FONT, FLOOR, GROUND, POSE, LOOK, puppet, makeAnim, animate, sign, backdrop, foreground, cineBack, cineFront, boom, burst, rose, coco, locket, curtain, cut, P, sheet, sprites, stage, face, taunt, daub };
 })();
