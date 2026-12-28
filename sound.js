@@ -1,7 +1,7 @@
 'use strict';
-/* Every sound is made in code, except the clips in voice.js. Off until the player turns it on. */
+/* Every sound is made in code, except the clips in voice.js; the music is in music.js. Off until the player turns it on. */
 (() => {
-let ac = null, out, mus, noise, on = false, song = null, next = 0, beat = 0, timer = 0, talk = null, wait = null, ready = Promise.resolve(); const lines = {};
+let ac = null, out, mus, noise, on = false, song = null, talk = null, wait = null, ready = Promise.resolve(); const lines = {};
 function boot() {
   if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
   ac = new A(); const lim = ac.createDynamicsCompressor(); lim.threshold.value = -12; lim.connect(ac.destination); out = ac.createGain(); out.gain.value = .55; out.connect(lim); mus = ac.createGain(); mus.gain.value = .3; mus.connect(lim);
@@ -28,25 +28,16 @@ const FX = {
   },
   sting(id) { const own = { prem: () => FX.violin(), seeti: () => { FX.whistle(); }, seenu: () => { [98, 98, 147].forEach((f, i) => tone(f, f, .5, .28, 'sawtooth', i * .28, out, 800)); }, kobbari: () => { FX.thunder(); [294, 311, 294].forEach((f, i) => tone(f, f, .5, .1, 'triangle', i * .3)); }, sher: () => { if (lines.sher) FX.voice('sher'); else { FX.roar(); FX.throne(); } }, cape: () => { if (lines.cape) FX.voice('cape'); else { hiss(300, 1500, .7, .4, 1.2); FX.siren(); } } }[id]; if (own) own(); else if (lines[id]) FX.voice(id); else FX.throne(); },
 };
-// Two short original loops: dhol plus brass. 0 = rest. Numbers are semitones above the root.
-const SONGS = {
-  set: { bpm: 122, root: 196, lead: [0, 0, 7, 0, 5, 4, 0, 4, 7, 0, 9, 7, 5, 0, 4, 0], bass: [0, 0, 5, 7], dha: 'x..x..x.x..x.xx.', na: '..x..x..x.x..x.x' },
-  talkies: { bpm: 132, root: 165, lead: [12, 0, 8, 7, 0, 7, 4, 0, 1, 0, 4, 5, 7, 0, 4, 1], bass: [0, 0, 1, 0], dha: 'x.xx..x.x.xx..xx', na: '.x..x..x.x..xx..' },
-};
-function pump() {
-  if (!ac || !on || !song) return; const S = SONGS[song], st = 60 / S.bpm / 2; if (next < ac.currentTime) next = ac.currentTime + .05;
-  while (next < ac.currentTime + .25) {
-    const at = next - ac.currentTime, i = beat % 16, bar = Math.floor(beat / 16);
-    if (S.dha[i] === 'x') tone(105, 52, .2, .8, 'sine', at, mus); if (S.na[i] === 'x') { tone(410, 330, .07, .3, 'triangle', at, mus); hiss(2600, 1800, .035, .25, 1, 'bandpass', at, mus); }
-    if (i % 4 === 0) tone(S.root / 2 * 2 ** (S.bass[bar % 4] / 12), S.root / 2 * 2 ** (S.bass[bar % 4] / 12), .3, .3, 'triangle', at, mus);
-    const n = S.lead[i]; if (bar % 4 > 1 && n) { const f = S.root * 2 * 2 ** (n / 12); tone(f, f, .2, .13, 'sawtooth', at, mus, 1500); tone(f * 1.007, f, .2, .1, 'sawtooth', at, mus, 1500); }
-    next += st; beat++;
-  }
+// The loops are in music.js. A loop that is still being made starts when it is ready, if the fight still wants it.
+let loop = null;
+function tune() {
+  if (loop) { loop.stop(); loop.disconnect(); loop = null; } const want = song; if (!ac || !on || !want) return;
+  Score(want).then((b) => { if (song !== want || !on || loop) return; loop = ac.createBufferSource(); loop.buffer = b; loop.loop = true; loop.connect(mus); loop.start(); }, () => { /* no music, the fight goes on */ });
 }
 globalThis.Snd = {
   play(n, ...a) { if (on && ac && ac.state === 'running') FX[n](...a); },
-  music(s) { song = s; beat = 0; }, get on() { return on; },
-  set(v) { on = v; if (v) { boot(); if (ac) ac.resume(); if (!timer) timer = setInterval(pump, 90); } else if (ac) ac.suspend(); },
+  music(s) { song = s; tune(); }, get on() { return on; },
+  set(v) { on = v; if (v) { boot(); if (ac) ac.resume(); if (!loop) tune(); } else if (ac) ac.suspend(); },
   // Resolves when the clips can play. Never waits longer than .8 s.
   ready() { return ac && on ? Promise.race([Promise.all([ready, ac.resume()]), new Promise((r) => setTimeout(r, 800))]) : Promise.resolve(); },
   hush(v) { if (ac && on) v ? ac.suspend() : ac.resume(); },
