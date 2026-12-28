@@ -9,12 +9,13 @@ const STYLE = {
   seeti: { near: 80, far: 200, use: { fP: .5, fK: .7, dP: .8 } },
   seenu: { near: 90, far: 280, use: { fP: .8, fK: .5, dP: .25 } },
   kobbari: { near: 120, far: 330, use: { fP: .9, fK: .9, dP: .4 } },
+  sher: { near: 90, far: 220, use: { fP: .8, fK: .5, dP: .5 } },
 };
 // Quicker reactions change which moves pay off, so a level can replace some of the numbers above.
 const BY_LEVEL = {
   easy: {},
   normal: { seenu: { use: { fP: .65 } } },
-  hard: { prem: { near: 150, far: 350, use: { fP: .4, fK: .65 } }, seenu: { use: { fP: .9, fK: .2 } } },
+  hard: { prem: { near: 150, far: 350, use: { fP: .4, fK: .65 } }, seenu: { use: { fP: .86, fK: .2 } }, sher: { use: { fP: .48 } } },
 };
 const styleOf = (id, level) => { const s = STYLE[id], o = BY_LEVEL[level][id] || {}; return { ...s, ...o, use: { ...s.use, ...o.use } }; };
 function make(i, level, seed, gentle) {
@@ -51,10 +52,13 @@ function make(i, level, seed, gentle) {
       if (rnd() < L.combo && me.conn === 'hit') {
         if (!gentle && me.taali >= 100 && n >= 2) { plan = []; press(I.S); }
         else if (n < max && !(n === 2 && me.chain[1] === 'K' && me.chain[0] === 'K')) { plan = []; press(n === 2 || rnd() < .4 ? I.K : I.P); }
-        else if (!gentle && n >= 2 && rnd() < L.special + .25) { plan = []; const k = me.id === 'seenu' ? 'dP' : me.id === 'prem' ? 'fK' : me.id === 'kobbari' ? 'fK' : 'fP'; press(k === 'dP' ? I.D | I.P : k === 'fK' ? F | I.K : F | I.P); }
+        else if (!gentle && n >= 2 && rnd() < L.special + .25) { plan = []; const k = me.id === 'seenu' ? 'dP' : me.id === 'prem' ? 'fK' : me.id === 'kobbari' || me.id === 'sher' ? 'fK' : 'fP'; press(k === 'dP' ? I.D | I.P : k === 'fK' ? F | I.K : F | I.P); }
       }
     }
     if (me.st !== 'attack' || me.t === 0) me.told = false;
+
+    // His own flash landed: walk in and kick while the rival is dazed.
+    if (me.id === 'sher' && me.st === 'idle' && me.t < 3 && me.mv && me.mv.key === 'dP' && me.conn === 'hit' && !plan.length && rnd() < L.combo) { for (let k = 0; k < Math.min(9, Math.ceil((dist - 110) / 4)); k++) plan.push(F); press(I.K); }
 
     if (plan.length) return plan.shift();
     if (holdN > 0) { holdN--; return hold; }
@@ -73,6 +77,7 @@ function make(i, level, seed, gentle) {
         if (me.id === 'seeti') { add('fP', dist < 180 && dist > 90); add('fK', dist > 110 && dist < 300); add('dP', dist < 100); }
         if (me.id === 'seenu') { add('fP', dist > 110 && dist < 340); add('fK', dist < 200); add('dP', o.y > 40 && dist < 170); }
         if (me.id === 'kobbari') { add('fP', dist > 230 && dist < 400 && !s.proj.some((p) => p.own === i)); add('fK', dist > 130 && dist < 250); add('dP', dist > 260 && s.traps.filter((t) => t.own === i).length < 2); }
+        if (me.id === 'sher') { add('fP', dist > 95 && dist < 200); add('fK', dist < 245); add('dP', dist < 155); }
         if (opt.length) { const k = opt[Math.floor(rnd() * opt.length)]; const d = k[0] === 'd' ? I.D : F; press(d | (k[1] === 'P' ? I.P : I.K)); return 0; }
       }
       if (dist < 118) { const z = rnd(); if (z < .44) press(I.P); else if (z < .68) press(I.K); else if (z < .82) press(I.D | I.K); else press(I.G); return 0; }

@@ -34,6 +34,7 @@ function begin(s) {
     if (f.pick === 'cola') gain(s, f, 25);
     if (f.pick === 'popcorn') f.pop = true;
     f.pick = '';
+    if (f.id === 'sher') gain(s, f, 10);
     if (s.mode === 'practice') f.taali = 100;
   }
   emit(s, 'round', { n: s.round, climax: s.climax });
@@ -199,7 +200,7 @@ function connect(s, a, v, m, inp, src) {
   if (armoured && v.hp > 0) { if (v.st === 'attack' && v.armor > 0) v.armor--; else v.mass = false; v.hits = 0; return; }
   v.mass = false; v.mv = null; v.chain = '';
   if (v.hp <= 0 || m.kd || v.y > 0) { set(v, 'fall'); v.vy = v.hp <= 0 ? 12 : 8.5; v.vx = dir * (v.hp <= 0 ? 7 : 4.6); v.y = Math.max(v.y, 1); }
-  else { v.stun = Math.max(8, left + (m.hit || 0)); set(v, 'hit'); v.push = dir * m.push; if (m.pull) { v.x = clamp(a.x + a.face * 92, 40, W - 40); v.push = 0; } }
+  else { v.stun = Math.max(8, left + (m.daze && v.hits > 1 ? 0 : m.hit || 0)); set(v, 'hit'); v.push = dir * m.push; if (m.pull) { v.x = clamp(a.x + a.face * 92, 40, W - 40); v.push = 0; } }
   if (Math.abs(v.x - (dir > 0 ? W - 50 : 50)) < 30 && !src) a.push = -dir * m.push;
 }
 function reaches(a, v) {

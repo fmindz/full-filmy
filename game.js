@@ -49,10 +49,11 @@ function handle(ev) {
   for (const e of ev) switch (e.type) {
     case 'round': if (sim.round === 1) { Snd.play('sting', sim.a[0].id); say(0, sim.a[0].d.entry, 74); } else pop(e.climax ? 'CLIMAX!' : 'ROUND ' + e.n, vw / 2, 300, 120, C.haldi, 75); break;
     case 'fight': pop('ACTION!', vw / 2, 300, 130, C.haldi, 44); Snd.play('board'); director('round'); break;
-    case 'move': Snd.play('swing'); if (e.i === 0) tick(e.key); if (e.key === 'fP' && sim.a[e.i].id === 'seeti') setTimeout(() => Snd.play('whistle'), 150); break;
+    case 'move': Snd.play('swing'); if (e.i === 0) tick(e.key); if (e.key === 'fP' && sim.a[e.i].id === 'seeti') setTimeout(() => Snd.play('whistle'), 150); if (e.key === 'fK' && sim.a[e.i].id === 'sher') setTimeout(() => Snd.play('roar'), 160); break;
     case 'jump': Snd.play('jump'); break;
     case 'land': if (!e.soft) { Snd.play('land'); dust(sim.a[e.i].x, 0, 9); } else dust(sim.a[e.i].x, 0, 3); break;
     case 'hit': {
+      sim.a[e.i].dazed = e.key === 'dP' && e.n === 1 && sim.a[e.by].id === 'sher';
       const heavy = e.key === 'S' ? 3 : e.dmg >= 75 || e.key === 'grab' ? 2 : 1; Snd.play('hit', heavy); shake = Math.max(shake, [0, 4, 9, 20][heavy]); cheer = 30 * heavy; sparks(e.x, e.y, 5 + heavy * 6); flashes.push({ x: e.x, y: e.y, r: 34 + heavy * 22, t: 0, col: heavy > 1 ? C.haldi : '#fff8e0', rot: Math.random() * 6 });
       streak[e.by] = 0; const by = sim.a[e.by];
       if (e.n >= 3) { pop(e.n + ' HITS!', e.x - cam, 250, 74, '#fff'); director('combo'); } else if (heavy > 1 && e.key !== 'grab') pop(Math.random() < .3 ? pick(D.STAMPS) : pick(D.HITS[by.d.side]), e.x - cam, 250, 70, heavy > 2 ? C.haldi : pick([C.haldi, '#ff7eac', '#fff']));
@@ -67,7 +68,7 @@ function handle(ev) {
     case 'thrown': tick('grab', e.i); director('grab'); break;
     case 'tech': pop('NICE TRY!', vw / 2, 260, 64, '#9fe4ff'); Snd.play('block'); break;
     case 'super': say(e.i, sim.a[e.i].d.setup, 50); tick('S', e.i); Snd.play('board'); if (hint === 3 && e.i === 0) hint = 0; break;
-    case 'cine': pop(sim.a[e.i].d.moves.S.name.toUpperCase(), vw / 2, 170, 104, C.haldi, 62); Snd.play({ prem: 'violin', seeti: 'siren', seenu: 'slow', kobbari: 'thunder' }[sim.a[e.i].id]); break;
+    case 'cine': pop(sim.a[e.i].d.moves.S.name.toUpperCase(), vw / 2, 170, 104, C.haldi, 62); Snd.play({ prem: 'violin', seeti: 'siren', seenu: 'slow', kobbari: 'thunder', sher: 'throne' }[sim.a[e.i].id]); break;
     case 'throw': Snd.play('swing'); break; case 'deflect': Snd.play('pop'); pop('SAANS!', sim.a[e.i].x - cam, 260, 60, '#a7dfe0'); break;
     case 'plant': Snd.play('pop'); break; case 'pop': Snd.play('pop'); sparks(e.x, e.y, 10, e.kind === 'coco' ? ['#7a4a22', '#fff8ea'] : [C.red, C.haldi]); break;
     case 'ready': if (human(e.i)) Snd.play('ready'); if (e.i === 0) director('ready'); if (hint && e.i === 0) hint = 3; break;
@@ -171,6 +172,7 @@ function draw() {
     if (s.cine && s.cine.a === i && f.id === 'seenu' && s.cine.t / s.cine.len > .25) x -= f.face * (s.cine.t - s.cine.len * .25) * .8;
     shadow(x, 46 - Math.min(24, f.y * .12)); effects(s, f, x, true); if (f.shield > 0) { c.strokeStyle = 'rgba(246,178,27,.8)'; c.lineWidth = 6; c.beginPath(); c.ellipse(x, y - 125, 84, 140, 0, 0, 7); c.stroke(); }
     person(f, an, x, y, 1, face); effects(s, f, x, false);
+    if (f.st === 'hit' && f.dazed) for (let j = 0; j < 4; j++) { const a = t * .12 + j * 1.571; A.sign(c, '★', x - f.face * 26 + Math.cos(a) * 48, y - 292 + Math.sin(a) * 12, 30, C.haldi, { skew: 0 }); }
   }
   for (const p of s.proj) { const x = p.x - cam, y = A.GROUND - p.y; if (p.kind === 'rose') { c.save(); c.translate(x, y); c.rotate(p.vx > 0 ? 1.57 : -1.57); c.strokeStyle = '#1d7a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, 44); c.stroke(); A.rose(c, 0, -4, 1.35); c.restore(); if (p.fast) A.sign(c, '♪', x - Math.sign(p.vx) * 60, y - 26, 40, C.haldi); } else A.coco(c, x, y, 1.2, p.t * .22); }
   if (s.cine) A.cineFront(c, s, cam);
@@ -186,11 +188,17 @@ function effects(s, f, x, behind) {
   if (f.st !== 'attack' || !f.mv || s.cine) return; const m = f.mv, k = f.t - m.st, on = k > 0 && k <= m.ac + 4, d = f.face, G = A.GROUND;
   if (f.id === 'kobbari' && m.key === 'fK' && behind && f.t > 5 && k <= m.ac) { const y = G - f.y - 265; c.lineWidth = 12; c.strokeStyle = A.INK; c.beginPath(); c.moveTo(x - d * 90, -20); c.quadraticCurveTo(x - d * 50, y * .5, x + d * 12, y + 20); c.stroke(); c.lineWidth = 7; c.strokeStyle = '#d9a35a'; c.stroke(); }
   if (behind || !on) return;
+  if (f.id === 'sher') sherFx(f, m, k, x, d, G);
   if (f.id === 'prem' && m.key === 'fK') { const len = 300 * Math.min(1, k / 3), y = G - 158; const w = (o) => Array.from({ length: 13 }, (_, i) => [x + d * (30 + len * i / 12), y + Math.sin(i * 1.1 + f.t * .8) * 11 * (i / 12) + o]); const top = w(-10), bot = w(10).reverse(); A.cut(c, A.P('M' + top.concat(bot).map((q) => q.join(' ')).join('L') + 'Z'), C.haldi, '#c57f0c', 5, 0, -7); }
   if (f.id === 'prem' && m.key === 'dP') { c.strokeStyle = 'rgba(220,250,250,.9)'; c.lineWidth = 6; for (let i = 0; i < 3; i++) { const r = 130 - ((k * 6 + i * 40) % 110); c.beginPath(); c.arc(x + d * 20, G - 190, r, d > 0 ? -.8 : Math.PI - .8, d > 0 ? .8 : Math.PI + .8); c.stroke(); } }
   if (f.id === 'seeti' && m.key === 'fP') for (let i = 0; i < 3; i++) { const r = 34 + i * 40 + k * 4; for (const [lw, col] of [[13, A.INK], [7, i % 2 ? '#fff' : C.haldi]]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); c.arc(x + d * 32, G - 168, r, d > 0 ? -.55 : Math.PI - .55, d > 0 ? .55 : Math.PI + .55); c.stroke(); } }
   if (f.id === 'seenu' && m.key === 'fP') for (let i = 0; i < 6; i++) { const q = i / 5, h = (30 + 46 * Math.sin(q * 3)) * (1 - Math.max(0, k - 5) / 6); const X = x + d * (60 + q * 280); A.cut(c, A.P(`M${X - 26} ${G + 6} L${X - 8} ${G - h} L${X + 4} ${G - h * .5} L${X + 16} ${G - h * .8} L${X + 28} ${G + 6}Z`), i % 2 ? C.haldi : '#ff7a2a', null, 4); }
   if (f.id === 'seenu' && m.key === 'dP') { for (let i = 0; i < 5; i++) { const X = x + d * (30 + i * 26), y = G - 190 - i * 14 - k * 6; for (const [lw, col] of [[11, A.INK], [6, '#e9fff0']]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); c.moveTo(X, y + 60); c.quadraticCurveTo(X + d * 26, y + 20, X + d * 6, y - 40); c.stroke(); } } }
+}
+function sherFx(f, m, k, x, d, G) {
+  if (m.key === 'fP') { const len = 36 + 150 * Math.sin(Math.min(1, k / 4) * 1.571) * (k > 5 ? .8 : 1), y = G - 132 + Math.sin(k * .7) * 10; for (const [lw, col] of [[9, A.INK], [4, '#f2c33c']]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); c.moveTo(x + d * 40, G - 142); c.lineTo(x + d * len, y); c.stroke(); } A.locket(c, x + d * (len + 10), y, 2.1); }
+  if (m.key === 'fK') for (let i = 0; i < 4; i++) { const r = 40 + i * 44 + k * 5; for (const [lw, col] of [[17, A.INK], [10, ['#fff', C.haldi, '#ff7a2a', C.red][i]]]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); for (let j = 0; j <= 8; j++) { const a = -.62 + j * .155, q = r + (j % 2 ? 9 : -5); c[j ? 'lineTo' : 'moveTo'](x + d * (18 + Math.cos(a) * q), G - 178 + Math.sin(a) * q); } c.stroke(); } }
+  if (m.key === 'dP') { const gx = x + d * 4, gy = G - 246, r = 1 - k / 9; c.fillStyle = `rgba(255,252,225,${.75 * r + .1})`; c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx + d * 165, gy - 40); c.lineTo(gx + d * 165, gy + 150); c.fill(); A.cut(c, A.P(Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.2832 + k * .1, q = (i % 2 ? 14 : i % 4 ? 38 : 66) * (.5 + r); return (i ? 'L' : 'M') + (gx + Math.cos(a) * q) + ' ' + (gy + Math.sin(a) * q); }).join('') + 'Z'), '#fffdf0', null, 4); }
 }
 function bars(s) {
   const W = Math.min(470, vw / 2 - 150), mx = s.climax ? 300 : 1000;

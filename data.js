@@ -69,8 +69,23 @@ globalThis.FF = {
       setup: 'Aa roju... varsham...',
       entry: 'Naa gatham adagaku. Chaala budget avuthundi.', win: 'Kobbari neellu taagu. Taggipothundi.', lose: 'Flashback... inka ayipoledu...',
     },
+    sher: {
+      name: 'Sher Seth', side: 'bolly', style: 'Controls space', diff: 'Medium', speed: .9,
+      about: 'Film don. Never removes the sunglasses.',
+      moves: {
+        fP: { name: 'Locket Ghumao', key: 'fP', dmg: 90, st: 12, ac: 4, rc: 19, hit: 2, blk: -6, reach: 190, lo: 70, hi: 180, lvl: 'mid', push: 7, stop: 7 },
+        fK: { name: 'Dahaad', key: 'fK', dmg: 80, st: 13, ac: 5, rc: 20, hit: 0, blk: -3, reach: 220, lo: 0, hi: 220, lvl: 'mid', push: 26, stop: 8 },
+        // daze: the long stun works only as the first hit, so it can never loop.
+        dP: { name: 'Chashma Flash', key: 'dP', dmg: 40, st: 14, ac: 3, rc: 14, hit: 24, blk: -9, reach: 130, lo: 60, hi: 200, lvl: 'mid', push: 0, stop: 7, daze: 1 },
+        S: { name: 'Singhasan', key: 'S', dmg: 260, st: 10, ac: 40, rc: 42, blk: -20, reach: 620, lo: 0, hi: 230, lvl: 'mid', push: 12, stop: 10, sup: 1 },
+      },
+      passive: ['Entry Music', 'Starts every round with 10 extra Taali'],
+      throwName: 'HAATH MILAO', throwLine: 'Seth, angoothi chubh rahi hai!',
+      setup: 'Kursi lao. Badi wali.',
+      entry: 'Main late nahi hoon. Music lamba tha.', win: 'Hisaab barabar. Bill bhej dena.', lose: 'Chashma... koi mera chashma uthao...',
+    },
   },
-  ORDER: ['prem', 'seeti', 'seenu', 'kobbari'],
+  ORDER: ['prem', 'seeti', 'sher', 'seenu', 'kobbari'],
 
   SNACKS: {
     P: { id: 'samosa', name: 'Samosa', text: '80-health shield' },
