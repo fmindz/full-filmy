@@ -34,7 +34,7 @@ globalThis.FF = {
         fP: { name: 'Seeti Maar', key: 'fP', dmg: 80, st: 11, ac: 4, rc: 18, hit: 2, blk: -6, reach: 165, lo: 80, hi: 190, lvl: 'mid', push: 15, stop: 7 },
         fK: { name: 'Raid!', key: 'fK', dmg: 80, st: 14, ac: 8, rc: 22, blk: -10, reach: 70, lo: 0, hi: 170, lvl: 'mid', push: 10, stop: 9, kd: 1, dash: 30 },
         dP: { name: 'Haath Upar', key: 'dP', dmg: 100, st: 9, ac: 3, rc: 26, reach: 76, lo: 0, hi: 150, lvl: 'unblock', push: 6, stop: 9, kd: 1, ground: 1 },
-        S: { name: 'Late Police', key: 'S', dmg: 250, st: 8, ac: 30, rc: 45, blk: -20, reach: 620, lo: 0, hi: 230, lvl: 'mid', push: 12, stop: 10, sup: 1 },
+        S: { name: 'Late Police', key: 'S', dmg: 235, st: 8, ac: 30, rc: 45, blk: -20, reach: 620, lo: 0, hi: 230, lvl: 'mid', push: 12, stop: 10, sup: 1 },
       },
       passive: ['Overtime', 'Walks 10% faster in the last 15 seconds'],
       throwName: 'CHALAAN!', throwLine: 'Helmet pehna tha, madam!',
@@ -98,8 +98,79 @@ globalThis.FF = {
       setup: 'Hawa aayi... shaamat laayi!',
       entry: 'Cape meri udti hai, haddi teri mudti hai!', win: 'Cape ko press karwa dena.', lose: 'Cape phans gayi thi... warna!',
     },
+    // The next five are drawn in villains.js. Their passives are plain numbers: grab, tauntGain, rage, chipless, hurtGain.
+    mooch: {
+      name: 'Mooch Maharaj', side: 'bolly', style: 'Long reach', diff: 'Medium', speed: .85, grab: 40,
+      about: 'His moustache has its own bodyguard.',
+      moves: {
+        fP: { name: 'Mooch Chabuk', key: 'fP', dmg: 80, st: 14, ac: 4, rc: 20, hit: 2, blk: -6, reach: 215, lo: 125, hi: 200, lvl: 'mid', push: 9, stop: 8 },
+        fK: { name: 'Shahi Dhakka', key: 'fK', dmg: 90, st: 17, ac: 9, rc: 21, blk: -9, reach: 72, lo: 0, hi: 180, lvl: 'mid', push: 13, stop: 9, kd: 1, armor: 1, dash: 13 },
+        dP: { name: 'Taav Do', key: 'dP', dmg: 0, st: 16, ac: 4, rc: 12, taali: 12 },
+        S: { name: 'Mooch Ghumi', key: 'S', dmg: 245, st: 10, ac: 40, rc: 42, blk: -20, reach: 620, lo: 0, hi: 230, lvl: 'mid', push: 12, stop: 10, sup: 1 },
+      },
+      passive: ['Shahi Pakad', 'His throw does 40 extra damage'],
+      throwName: 'MOOCH JHOOLA', throwLine: 'Naak mein baal gaya!',
+      setup: 'Mooch ghumi, duniya jhoomi!',
+      entry: 'Naam hai Mooch Maharaj, meri mooch ka chalta hai raaj!', win: 'Mooch ko salaam karo.', lose: 'Naai ko bulao... jaldi!',
+    },
+    choti: {
+      name: 'Choti Cyclone', side: 'bolly', style: 'Fast combos', diff: 'Medium', speed: 1.12, rage: 1.15,
+      about: 'Her hair stands up. So does her temper.',
+      moves: {
+        fP: { name: 'Choti Chakkar', key: 'fP', dmg: 70, st: 9, ac: 5, rc: 17, hit: 2, blk: -5, reach: 135, lo: 100, hi: 200, lvl: 'mid', push: 7, stop: 6 },
+        fK: { name: 'Cyclone Ghoom', key: 'fK', dmg: 80, st: 13, ac: 9, rc: 21, blk: -10, reach: 72, lo: 0, hi: 170, lvl: 'mid', push: 10, stop: 8, kd: 1, dash: 19, snd: 'whoosh' },
+        dP: { name: 'Choti Upar', key: 'dP', dmg: 80, st: 7, ac: 6, rc: 25, blk: -14, reach: 92, lo: 50, hi: 340, lvl: 'mid', push: 8, stop: 8, kd: 1 },
+        S: { name: 'Choti Toofan', key: 'S', dmg: 250, st: 8, ac: 40, rc: 42, blk: -20, reach: 620, lo: 0, hi: 230, lvl: 'mid', push: 12, stop: 10, sup: 1 },
+      },
+      passive: ['Gussa', 'Moves 15% faster below 300 health'],
+      throwName: 'RIBBON GIFT', throwLine: 'Ribbon mat lagao!',
+      setup: 'Choti ghoomi, public jhoomi!',
+      entry: 'Choti meri khadi, teri kismat padi!', win: 'Agli baar tel laga ke aana.', lose: 'Choti khul gayi... cheating!',
+    },
+    ghungraale: {
+      name: 'Ghungraale Bhai', side: 'bolly', style: 'Bouncy projectiles', diff: 'Hard', speed: 1.02, tauntGain: 25,
+      about: 'Lost a comb in there. Still looking.',
+      moves: {
+        fP: { name: 'Curl Bomb', key: 'fP', dmg: 70, st: 13, ac: 1, rc: 16, blk: -2, proj: 'curl', lvl: 'mid', push: 7, stop: 6, snd: 'boing' },
+        fK: { name: 'Kanghi Slide', key: 'fK', dmg: 80, st: 11, ac: 8, rc: 17, blk: -12, reach: 76, lo: 0, hi: 40, lvl: 'low', push: 8, stop: 8, kd: 1, dash: 15 },
+        dP: { name: 'Boing!', key: 'dP', dmg: 80, st: 5, ac: 4, rc: 19, hit: 0, blk: -5, reach: 98, lo: 0, hi: 230, lvl: 'mid', push: 26, stop: 7, snd: 'boing' },
+        S: { name: 'Curl Pe Curl', key: 'S', dmg: 280, st: 10, ac: 40, rc: 42, blk: -20, reach: 620, lo: 0, hi: 230, lvl: 'mid', push: 12, stop: 10, sup: 1 },
+      },
+      passive: ['Style Maar', 'His taunt gives 25 Taali, not 15'],
+      throwName: 'FREE HAIRCUT', throwLine: 'Yeh kaisa hairstyle hai?!',
+      setup: 'Curl pe curl, hil gaya world!',
+      entry: 'Baal mere ghungraale, tere din ab kaale!', win: 'Style dekha? Ab ghar ja.', lose: 'Shampoo... aankh mein gaya...',
+    },
+    hasmukh: {
+      name: 'Hasmukh Hathoda', side: 'bolly', style: 'Slow, hits hard', diff: 'Easy', speed: .95, hurtGain: 12,
+      about: 'Laughs at funerals. Also causes them.',
+      moves: {
+        fP: { name: 'Hathoda', key: 'fP', dmg: 110, st: 16, ac: 4, rc: 23, hit: 2, blk: -5, reach: 140, lo: 0, hi: 230, lvl: 'high', push: 8, stop: 11, kd: 1 },
+        fK: { name: 'Ha Ha Ha!', key: 'fK', dmg: 80, st: 12, ac: 5, rc: 14, hit: 0, blk: -4, reach: 200, lo: 0, hi: 220, lvl: 'mid', push: 20, stop: 7, snd: 'haha' },
+        dP: { name: 'Gudgudi', key: 'dP', dmg: 100, st: 9, ac: 3, rc: 26, reach: 74, lo: 0, hi: 150, lvl: 'unblock', push: 6, stop: 9, kd: 1, ground: 1, snd: 'haha' },
+        S: { name: 'Maha Hathoda', key: 'S', dmg: 300, st: 12, ac: 40, rc: 45, blk: -22, reach: 620, lo: 0, hi: 230, lvl: 'mid', push: 12, stop: 10, sup: 1 },
+      },
+      passive: ['Hasi Nahi Rukti', 'Getting hit fills his Taali faster'],
+      throwName: 'SMILE PLEASE', throwLine: 'Meri hasi kahan gayi?!',
+      setup: 'Ha ha ha, tu gaya!',
+      entry: 'Hansta hoon main zor se, maarta hoon har or se!', win: 'Joke samjha? Nahi? Ha ha!', lose: 'Yeh... funny nahi tha...',
+    },
+    gamcha: {
+      name: 'Gamcha Guru', side: 'bolly', style: 'Defends, then pulls', diff: 'Hard', speed: 1, chipless: 1,
+      about: 'One gamcha. Four hundred uses.',
+      moves: {
+        fP: { name: 'Gamcha Phatka', key: 'fP', dmg: 80, st: 12, ac: 4, rc: 17, hit: 2, blk: -6, reach: 180, lo: 40, hi: 170, lvl: 'mid', push: 8, stop: 7 },
+        fK: { name: 'Idhar Aa', key: 'fK', dmg: 80, st: 17, ac: 4, rc: 21, hit: 3, blk: -8, reach: 260, lo: 60, hi: 160, lvl: 'mid', push: 0, stop: 8, pull: 1 },
+        dP: { name: 'Gamcha Chakri', key: 'dP', dmg: 50, st: 7, ac: 12, rc: 18, hit: 0, blk: -8, reach: 84, lo: 40, hi: 260, lvl: 'mid', push: 12, stop: 6, deflect: 1, snd: 'whoosh' },
+        S: { name: 'Gamcha Naagin', key: 'S', dmg: 280, st: 10, ac: 40, rc: 42, blk: -20, reach: 620, lo: 0, hi: 230, lvl: 'mid', push: 12, stop: 10, sup: 1 },
+      },
+      passive: ['Guru Gyaan', 'Blocked specials do no damage to him'],
+      throwName: 'GAMCHA LAPET', throwLine: 'Yeh dhula hua hai na?!',
+      setup: 'Gamcha ghuma, sar ghuma!',
+      entry: 'Kandhe pe gamcha laal, ab dekh mera kamaal!', win: 'Gamcha wapas do, beta.', lose: 'Gamcha... geela ho gaya...',
+    },
   },
-  ORDER: ['sher', 'prem', 'seeti', 'seenu', 'kobbari', 'cape'],
+  ORDER: ['sher', 'prem', 'seeti', 'seenu', 'kobbari', 'cape', 'mooch', 'choti', 'ghungraale', 'hasmukh', 'gamcha'],
 
   // Daily twists. The numbers change the fight in sim.js; big only changes the drawing.
   TWISTS: {
@@ -113,7 +184,8 @@ globalThis.FF = {
   // Said about the loser in a revenge message.
   ROASTS: {
     prem: 'Gaana shuru hone se pehle hi khatam.', seeti: 'Police phir late aayi.', sher: 'Arbon, kharbon... aur ek haar.',
-    seenu: 'Slow motion mein bhi haar gaya.', kobbari: 'Nariyal wala ghar gaya.', cape: 'Cape udi, saath mein izzat bhi.',
+    seenu: 'Slow motion mein bhi haar gaya.', kobbari: 'Nariyal wala ghar gaya.', cape: 'Cape udi, saath mein izzat bhi.', mooch: 'Mooch neechi ho gayi.', choti: 'Choti ka knot khul gaya.',
+    ghungraale: 'Curl seedhe kar diye.', hasmukh: 'Hasi gayab.', gamcha: 'Gamcha chhod ke bhaaga.',
   },
 
   SNACKS: {

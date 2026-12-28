@@ -92,7 +92,7 @@ function press(s, f, inp) {
   return e;
 }
 function control(s, f, o, inp) {
-  const spd = 4.3 * (s.tw.speed || 1) * f.d.speed * (f.id === 'seeti' && s.clock < 15 * SEC && s.mode !== 'practice' ? 1.1 : 1);
+  const spd = 4.3 * (s.tw.speed || 1) * f.d.speed * (f.id === 'seeti' && s.clock < 15 * SEC && s.mode !== 'practice' ? 1.1 : 1) * (f.d.rage && f.hp < 300 ? f.d.rage : 1);
   f.t++; if (f.inv) f.inv--;
   if (f.buf && --f.buf.n < 0) f.buf = null;
   switch (f.st) {
@@ -125,7 +125,7 @@ function control(s, f, o, inp) {
     case 'fall': if (f.y <= 0 && f.vy <= 0) { f.y = 0; f.vx = 0; set(f, 'down'); emit(s, 'land', { i: f.i }); } return;
     case 'down': f.vx = 0; if (f.t > 24 || (f.t > 10 && f.buf)) { set(f, 'rise'); f.buf = null; f.inv = 22; } return;
     case 'rise': if (f.t > 14) { set(f, 'idle'); f.hits = 0; } return;
-    case 'taunt': if (f.t >= 50) { gain(s, f, f.i && s.tw.drama || 15); set(f, 'idle'); } return;
+    case 'taunt': if (f.t >= 50) { gain(s, f, f.i && s.tw.drama || f.d.tauntGain || 15); set(f, 'idle'); } return;
   }
 }
 function attack(s, f, o) {
@@ -139,10 +139,11 @@ function attack(s, f, o) {
   if (f.t === a + 1) {
     if (m.proj) {
       const fast = f.id === 'prem' && s.pt - f.lastHurt > 3 * SEC;
-      s.proj.push(m.proj === 'rose' ? { kind: 'rose', own: f.i, x: f.x + f.face * 60, y: 108, vx: f.face * (fast ? 11 : 8.4), vy: 0, fast, t: 0 } : { kind: 'coco', own: f.i, x: f.x + f.face * 45, y: 150, vx: f.face * 7.2, vy: 9.5, t: 0 });
+      s.proj.push(m.proj === 'curl' ? { kind: 'curl', own: f.i, x: f.x + f.face * 50, y: 60, vx: f.face * 7.4, vy: 0, t: 0 } : m.proj === 'rose' ? { kind: 'rose', own: f.i, x: f.x + f.face * 60, y: 108, vx: f.face * (fast ? 11 : 8.4), vy: 0, fast, t: 0 } : { kind: 'coco', own: f.i, x: f.x + f.face * 45, y: 150, vx: f.face * 7.2, vy: 9.5, t: 0 });
       if (fast) f.lastHurt = s.pt;
       emit(s, 'throw', { i: f.i, kind: m.proj });
     }
+    if (m.taali) { gain(s, f, m.taali); emit(s, 'taav', { i: f.i }); }
     if (m.trap) { s.traps.push({ own: f.i, x: clamp(f.x + f.face * 62, 40, W - 40), t: 6 * SEC }); emit(s, 'plant', { i: f.i }); }
   }
   if (m.deflect && on) for (const p of s.proj) if (p.own !== f.i && Math.abs(p.x - f.x) < 120) { p.own = f.i; p.vx = -p.vx * 1.15; if (p.kind === 'coco') p.vy = 8; p.t = 0; f.conn = 'hit'; emit(s, 'deflect', { i: f.i }); }
@@ -165,7 +166,7 @@ function hurt(s, a, v, dmg, chip) {
   dmg = Math.round(dmg * s.mul[a.i]);
   const sh = Math.min(v.shield, dmg); v.shield -= sh;
   const real = Math.min(v.hp, dmg - sh); v.hp -= real; v.hurt += dmg; v.lastHurt = s.pt; v.lowest = Math.min(v.lowest, v.hp);
-  a.total += dmg; gain(s, a, dmg / 12); gain(s, v, dmg / 20);
+  a.total += dmg; gain(s, a, dmg / 12); gain(s, v, dmg / (v.d.hurtGain || 20));
   if (v.id === 'kobbari' && !v.healed && v.hp > 0 && v.hp < 200 && !s.climax) { v.healed = true; v.hp += 40; emit(s, 'heal', { i: v.i }); }
   return dmg;
 }
@@ -183,7 +184,7 @@ function connect(s, a, v, m, inp, src) {
     v.low = !!(inp & I.D); v.stun = Math.max(6, left + (m.blk || 0)); set(v, 'block'); v.push = dir * m.push; v.vx = 0;
     if (!src) a.conn = 'block';
     let dmg = 0;
-    if (m.sup) dmg = hurt(s, a, v, m.dmg * .2, true); else if (a.d.moves[m.key]) dmg = hurt(s, a, v, m.dmg * .1, true);
+    if (m.sup) dmg = hurt(s, a, v, m.dmg * .2, true); else if (a.d.moves[m.key] && !v.d.chipless) dmg = hurt(s, a, v, m.dmg * .1, true);
     s.freeze = Math.max(s.freeze, m.stop - 1); emit(s, 'block', { i: v.i, dmg, x: v.x, y: 115 });
     if (Math.abs(v.x - (dir > 0 ? W - 50 : 50)) < 30 && !src) a.push = -dir * m.push;
     return;
@@ -265,7 +266,7 @@ function grapple(s) {
   if (g.t <= 10 && v.edge & I.G) { s.thr = null; set(a, 'idle'); set(v, 'idle'); a.push = -a.face * 9; v.push = a.face * 9; a.buf = v.buf = null; emit(s, 'tech', {}); return; }
   if (g.t === 11) emit(s, 'thrown', { i: a.i });
   if (g.t === 58) {
-    v.hits = 0; const dmg = hurt(s, a, v, N.grab.dmg); a.best = Math.max(a.best, 1); v.mass = false;
+    v.hits = 0; const dmg = hurt(s, a, v, N.grab.dmg + (a.d.grab || 0)); a.best = Math.max(a.best, 1); v.mass = false;
     emit(s, 'hit', { i: v.i, by: a.i, key: 'grab', dmg, n: 1, x: v.x, y: 80 }); if (!s.first) { s.first = true; emit(s, 'first', {}); }
     set(v, 'fall'); v.y = 20; v.vy = 8; v.vx = a.face * 6.5; set(a, 'idle'); a.mv = null; a.buf = v.buf = null; s.thr = null; finish(s);
   }
@@ -297,6 +298,7 @@ function separate(s, a, b) {
 function shots(s, inputs) {
   for (const p of s.proj) {
     p.t++; p.x += p.vx; if (p.kind === 'coco') { p.y += p.vy; p.vy -= .52; if (p.y < 14) { p.dead = true; emit(s, 'pop', { x: p.x, y: 10, kind: 'coco' }); } }
+    if (p.kind === 'curl') p.y = 26 + Math.abs(Math.cos(p.t * .11)) * 74;
     if (p.x < -40 || p.x > W + 40) p.dead = true;
     if (p.dead) continue;
     const v = s.a[1 - p.own], a = s.a[p.own];

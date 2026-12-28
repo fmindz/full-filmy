@@ -56,7 +56,7 @@ function handle(ev) {
   for (const e of ev) switch (e.type) {
     case 'round': if (sim.round === 1) { Snd.play('sting', sim.a[0].id); say(0, sim.a[0].d.entry, 74); } else pop(e.climax ? 'CLIMAX!' : 'ROUND ' + e.n, vw / 2, 300, 120, C.haldi, 75); break;
     case 'fight': pop('ACTION!', vw / 2, 300, 130, C.haldi, 44); Snd.play('board'); director('round'); break;
-    case 'move': Snd.play('swing'); if (e.i === 0) tick(e.key); if (e.key === 'fP' && sim.a[e.i].id === 'seeti') setTimeout(() => Snd.play('whistle'), 150); if (e.key === 'fK' && sim.a[e.i].id === 'sher') setTimeout(() => Snd.play('roar'), 160); break;
+    case 'move': Snd.play('swing'); if (e.i === 0) tick(e.key); if (e.key === 'fP' && sim.a[e.i].id === 'seeti') setTimeout(() => Snd.play('whistle'), 150); if (e.key === 'fK' && sim.a[e.i].id === 'sher') setTimeout(() => Snd.play('roar'), 160); { const n = (sim.a[e.i].d.moves[e.key] || {}).snd; if (n) setTimeout(() => Snd.play(n), 160); } break;
     case 'jump': Snd.play('jump'); break;
     case 'land': if (!e.soft) { Snd.play('land'); dust(sim.a[e.i].x, 0, 9); } else dust(sim.a[e.i].x, 0, 3); break;
     case 'hit': {
@@ -70,13 +70,14 @@ function handle(ev) {
     case 'block': Snd.play('block'); flashes.push({ x: e.x + sim.a[e.i].face * 34, y: 125, r: 26, t: 0, col: '#9fe4ff', rot: 0 }); if (hint === 2 && e.i === 0) hint = 3; break;
     case 'whiff': if (++streak[e.i] === 3 && human(e.i)) { director('whiff'); streak[e.i] = 0; } break;
     case 'idle': director('idle'); break;
-    case 'taunt': tick('taunt'); if (sim.a[e.i].id === 'sher') { say(e.i, sim.a[e.i].d.entry, 100); Snd.play('voice', 'sher'); } if (sim.a[e.i].id === 'cape') { say(e.i, 'Ha ha ha ha!', 60); Snd.play('voice', 'capeLaugh'); } director('taunt'); break;
+    case 'taunt': tick('taunt'); if (sim.a[e.i].id === 'sher') { say(e.i, sim.a[e.i].d.entry, 100); Snd.play('voice', 'sher'); } if (A.EX[sim.a[e.i].id]) { say(e.i, sim.a[e.i].d.entry, 100); Snd.play('voice', sim.a[e.i].id); } if (sim.a[e.i].id === 'cape') { say(e.i, 'Ha ha ha ha!', 60); Snd.play('voice', 'capeLaugh'); } director('taunt'); break;
     case 'grab': say(1 - e.i, sim.a[e.i].d.throwLine, 40); Snd.play('swing'); break;
     case 'thrown': tick('grab', e.i); director('grab'); break;
     case 'tech': pop('NICE TRY!', vw / 2, 260, 64, '#9fe4ff'); Snd.play('block'); break;
-    case 'super': say(e.i, sim.a[e.i].d.setup, 50); if (sim.a[e.i].id === 'cape' && sim.a[e.i].supers === 1) Snd.play('voice', 'capeSuper', true); tick('S', e.i); Snd.play('board'); if (hint === 3 && e.i === 0) hint = 0; break;
-    case 'cine': pop(sim.a[e.i].d.moves.S.name.toUpperCase(), vw / 2, 170, 104, C.haldi, 62); Snd.play({ prem: 'violin', seeti: 'siren', seenu: 'slow', kobbari: 'thunder', sher: 'drop', cape: 'drop' }[sim.a[e.i].id], e.len < 100); break;
-    case 'throw': Snd.play('swing'); break; case 'deflect': Snd.play('pop'); pop(sim.a[e.i].id === 'cape' ? 'PARDA!' : 'SAANS!', sim.a[e.i].x - cam, 260, 60, '#a7dfe0'); break;
+    case 'super': say(e.i, sim.a[e.i].d.setup, 50); if (sim.a[e.i].supers === 1) Snd.play('voice', sim.a[e.i].id + 'Super', true); tick('S', e.i); Snd.play('board'); if (hint === 3 && e.i === 0) hint = 0; break;
+    case 'cine': pop(sim.a[e.i].d.moves.S.name.toUpperCase(), vw / 2, 170, 104, C.haldi, 62); Snd.play({ prem: 'violin', seeti: 'siren', seenu: 'slow', kobbari: 'thunder', }[sim.a[e.i].id] || 'drop', e.len < 100); break;
+    case 'throw': Snd.play('swing'); break; case 'deflect': Snd.play('pop'); pop(({ cape: 'PARDA!', gamcha: 'WAPAS LE!' }[sim.a[e.i].id] || 'SAANS!'), sim.a[e.i].x - cam, 260, 60, '#a7dfe0'); break;
+    case 'taav': Snd.play('ready'); pop('TAAV!', sim.a[e.i].x - cam, 250, 60, C.haldi); break;
     case 'plant': Snd.play('pop'); break; case 'pop': Snd.play('pop'); sparks(e.x, e.y, 10, e.kind === 'coco' ? ['#7a4a22', '#fff8ea'] : [C.red, C.haldi]); break;
     case 'ready': if (human(e.i)) Snd.play('ready'); if (e.i === 0) director('ready'); if (hint && e.i === 0) hint = 3; break;
     case 'heal': pop('NARIYAL PAANI!', sim.a[e.i].x - cam, 250, 54, '#9df0a8'); break; case 'popcorn': sparks(sim.a[e.i].x, 120, 18, ['#fff8ea', '#ffe07a']); break;
@@ -181,7 +182,7 @@ function draw() {
     person(f, an, x, y, f.big || 1, face); effects(s, f, x, false);
     if (f.st === 'hit' && f.dazed) for (let j = 0; j < 4; j++) { const a = t * .12 + j * 1.571; A.sign(c, '★', x - f.face * 26 + Math.cos(a) * 48, y - 292 + Math.sin(a) * 12, 30, C.haldi, { skew: 0 }); }
   }
-  for (const p of s.proj) { const x = p.x - cam, y = A.GROUND - p.y; if (p.kind === 'rose') { c.save(); c.translate(x, y); c.rotate(p.vx > 0 ? 1.57 : -1.57); c.strokeStyle = '#1d7a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, 44); c.stroke(); A.rose(c, 0, -4, 1.35); c.restore(); if (p.fast) A.sign(c, '♪', x - Math.sign(p.vx) * 60, y - 26, 40, C.haldi); } else A.coco(c, x, y, 1.2, p.t * .22); }
+  for (const p of s.proj) { const x = p.x - cam, y = A.GROUND - p.y; if (p.kind === 'curl') { A.curlBall(c, x, y, 25, p.t * .16 * Math.sign(p.vx)); continue; } if (p.kind === 'rose') { c.save(); c.translate(x, y); c.rotate(p.vx > 0 ? 1.57 : -1.57); c.strokeStyle = '#1d7a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, 44); c.stroke(); A.rose(c, 0, -4, 1.35); c.restore(); if (p.fast) A.sign(c, '♪', x - Math.sign(p.vx) * 60, y - 26, 40, C.haldi); } else A.coco(c, x, y, 1.2, p.t * .22); }
   if (s.cine) A.cineFront(c, s, cam);
   if (s.cine && s.cine.t >= s.cine.imp) { const v = s.a[1 - s.cine.a]; A.boom(c, v.x - cam, A.GROUND - 70, clamp((s.cine.t - s.cine.imp) / 20, 0, 1)); }
   for (const f of flashes) A.burst(c, f.x - cam, A.GROUND - f.y, f.r * (.6 + Math.min(1, f.t / 3) * .5), f.col, f.rot);
@@ -193,6 +194,7 @@ function draw() {
 }
 function effects(s, f, x, behind) {
   if (f.st !== 'attack' || !f.mv || s.cine) return; const m = f.mv, k = f.t - m.st, on = k > 0 && k <= m.ac + 4, d = f.face, G = A.GROUND;
+  if (!behind && A.EX[f.id] && A.EX[f.id].fx) A.EX[f.id].fx(c, f, m, k, x, d, G, on);
   if (f.id === 'kobbari' && m.key === 'fK' && behind && f.t > 5 && k <= m.ac) { const y = G - f.y - 265; c.lineWidth = 12; c.strokeStyle = A.INK; c.beginPath(); c.moveTo(x - d * 90, -20); c.quadraticCurveTo(x - d * 50, y * .5, x + d * 12, y + 20); c.stroke(); c.lineWidth = 7; c.strokeStyle = '#d9a35a'; c.stroke(); }
   if (behind || !on) return;
   if (f.id === 'sher') sherFx(f, m, k, x, d, G); if (f.id === 'cape') capeFx(f, m, k, x, d, G);
