@@ -87,6 +87,21 @@ globalThis.FF = {
   },
   ORDER: ['sher', 'prem', 'seeti', 'seenu', 'kobbari'],
 
+  // Daily twists. The numbers change the fight in sim.js; big only changes the drawing.
+  TWISTS: {
+    full: { name: 'Full Taali', text: 'Both start every round with a full super.', full: 1 },
+    moon: { name: 'Chaand Par Shooting', text: 'Low gravity. Everyone jumps high.', grav: .6 },
+    drama: { name: 'Overacting', text: 'The villain has extra health, but only taunts and fires supers.', drama: 50, hp: [1, 1.4] },
+    xl: { name: 'Don XL', text: 'The villain is huge, with 12% more health.', hp: [1, 1.12], big: 1.25 },
+    fast: { name: 'Fast Forward', text: 'Everyone moves 50% faster.', speed: 1.5 },
+    glass: { name: 'Kaanch Ke Hero', text: 'Everyone has half health.', hp: [.5, .5] },
+  },
+  // Said about the loser in a revenge message.
+  ROASTS: {
+    prem: 'Gaana shuru hone se pehle hi khatam.', seeti: 'Police phir late aayi.', sher: 'Arbon, kharbon... aur ek haar.',
+    seenu: 'Slow motion mein bhi haar gaya.', kobbari: 'Nariyal wala ghar gaya.',
+  },
+
   SNACKS: {
     P: { id: 'samosa', name: 'Samosa', text: '80-health shield' },
     K: { id: 'cola', name: 'Cola', text: '+25 Taali now' },

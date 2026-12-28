@@ -37,6 +37,13 @@ function make(i, level, seed, gentle) {
     if (me.st === 'hit') { plan = []; if (!gentle && !me.cut && me.taali >= 25 && me.hits >= 3 && me.hp < 520 && rnd() < L.special * .12) return I.C; return 0; }
     if (me.st === 'down') return 0;
 
+    // Daily twist "Overacting": this villain never blocks or strikes. It taunts until the super is full.
+    if (s.tw.drama && i === 1) {
+      if (plan.length) return plan.shift(); if (me.st !== 'idle' && me.st !== 'walk') return 0;
+      if (--think > 0) return dist > 260 ? F : 0; think = 3 + Math.floor(rnd() * 8);
+      if (me.taali >= 100) { if (dist < 420) press(I.S); } else press(I.T); return 0;
+    }
+
     // Defence: judge each attack once, when it is finally seen.
     const danger = o.st === 'attack' && o.mv && o.mv.reach && dist < o.mv.reach + 110 && o.t <= o.mv.st + o.mv.ac + 4, air = o.st === 'jump' && dist < 210;
     if ((danger || air) && o.id !== judged) { judged = o.id; blocking = rnd() < L.block; delay = L.react[0] + Math.floor(rnd() * (L.react[1] - L.react[0] + 1)); if (blocking) { plan = []; hold = B | I.B | (o.key === 'sweep' ? I.D : 0); holdN = 20; if (air && rnd() < .45) { plan = me.id === 'seenu' ? [I.D, I.D | I.P, I.D | I.P] : []; if (plan.length) holdN = 0; } } }

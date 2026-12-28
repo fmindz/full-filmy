@@ -1,17 +1,23 @@
 'use strict';
 /* The page around the fight: loop, controls, HUD, commentary, menus and the result poster. */
 (() => {
-const D = globalThis.FF, S = globalThis.Sim, A = globalThis.Art, Snd = globalThis.Snd, I = S.I, C = A.C;
+const D = globalThis.FF, S = globalThis.Sim, A = globalThis.Art, Snd = globalThis.Snd, Y = globalThis.Daily, I = S.I, C = A.C;
 const $ = (id) => document.getElementById(id), all = (q) => [...document.querySelectorAll(q)];
 const cv = $('g'), c = cv.getContext('2d', { alpha: false }), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /* ---------- Saved choices ---------- */
-let cfg = { sound: false, shake: true, fair: false, seen: false, losses: 0, asked: false };
+let cfg = { sound: false, shake: true, fair: false, seen: false, losses: 0, asked: false, name: '' };
 try { const v = JSON.parse(localStorage.getItem('fullfilmy') || '{}'); for (const k in cfg) if (typeof v[k] === typeof cfg[k]) cfg[k] = v[k]; } catch (e) { /* private mode */ }
 if (!localStorageSet() && matchMedia('(prefers-reduced-motion:reduce)').matches) cfg.shake = false;
 function localStorageSet() { try { return !!localStorage.getItem('fullfilmy'); } catch (e) { return false; } }
 const store = () => { try { localStorage.setItem('fullfilmy', JSON.stringify(cfg)); } catch (e) { /* private mode */ } };
+// The daily record has its own key, so a broken value can never harm the settings above.
+let days = Y.read(null); try { days = Y.read(JSON.parse(localStorage.getItem('fullfilmy-daily') || 'null')); } catch (e) { /* private mode */ }
+const today = () => Y.day(Date.now());
+// Names travel in links, so only letters, digits and spaces survive.
+const clean = (t) => [...String(t || '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N} ]/gu, '').replace(/ +/g, ' ').trim()].slice(0, 12).join('');
+cfg.name = clean(cfg.name);
 const LABEL = { sound: ['Sound: off', 'Sound: on'], shake: ['Screen shake: off', 'Screen shake: on'], fair: ['Stage surprises: on', 'Stage surprises: off'] };
 const labels = () => all('[data-set]').forEach((b) => { b.textContent = LABEL[b.dataset.set][+cfg[b.dataset.set]]; });
 
@@ -24,17 +30,18 @@ function size() {
 addEventListener('resize', size); size();
 
 /* ---------- Match state ---------- */
-let screen = 'title', sim = null, anims = [], cpu = null, setup = { mode: 'cpu', a: 'sher', b: 'seenu', stage: 'set', level: 'normal' }, paused = false, rival = null;
+let screen = 'title', sim = null, anims = [], cpu = null, setup = { mode: 'cpu', a: 'sher', b: 'seenu', stage: 'set', level: 'normal' }, paused = false, rival = null, daily = null;
 let cam = 160, shake = 0, parts = [], pops = null, bubble = null, line = null, lineAt = -999, used = new Set(), cheer = 0, streak = [0, 0], demo = null, done = {}, hint = 0, overT = 0, stars = [], flashes = [];
 
 function show(id) { screen = id; document.body.classList.toggle('film', id === 'fight' || id === 'over'); for (const s of ['title', 'pick', 'over']) $(s).hidden = s !== id; $('ib').hidden = id !== 'fight'; $('touch').hidden = id !== 'fight' || !touch; $('snack').hidden = true; $('hint').hidden = true; $('moves').hidden = !(id === 'fight' && setup.mode === 'practice'); }
 function startMatch(o) {
   Object.assign(setup, o); const st = setup, first = st.mode === 'cpu' && !cfg.seen, ease = st.mode === 'cpu' && st.level === 'easy' && (first || cfg.losses >= 2);
-  const seed = (Math.random() * 4294967295) >>> 0;
-  sim = S.create({ a: st.a, b: st.b, stage: st.stage, mode: st.mode, fair: cfg.fair, seed, gentle: ease ? 1 : 0, boost: first ? 1 : 0 });
+  // After three lost takes at a daily villain, he hits half as hard. The page says so.
+  const seed = (Math.random() * 4294967295) >>> 0, dua = daily && mercy();
+  sim = S.create({ a: st.a, b: st.b, stage: st.stage, mode: st.mode, fair: cfg.fair, seed, twist: daily ? daily.twist : '', gentle: ease || dua ? 1 : 0, boost: first ? 1 : 0 });
   cpu = st.mode === 'cpu' ? CPU.make(1, st.level, seed ^ 77, ease) : null;
   anims = sim.a.map((f) => A.makeAnim(f.id)); parts = []; flashes = []; pops = bubble = line = null; lineAt = -999; used = new Set(); streak = [0, 0]; done = {}; hint = first ? 1 : 0; overT = 0; cam = 800 - vw / 2; paused = false; $('pause').hidden = true; keys.clear(); padBits = stickBits = 0;
-  if (st.mode === 'practice') moveList(); show('fight'); Snd.music(st.stage); handle(sim.ev); sim.ev = [];
+  if (st.mode === 'practice') moveList(); show('fight'); Snd.music(st.stage); handle(sim.ev); sim.ev = []; if (daily) { const w = D.TWISTS[daily.twist]; line = { text: `${w.name}! ${w.text}`, t: 0 }; }
 }
 
 /* ---------- Words on screen. Never more than two at once: one caption and one painted word. ---------- */
@@ -171,7 +178,7 @@ function draw() {
     if (f.st === 'cine' && s.cine && s.cine.t < s.cine.imp) x += Math.sin(t * .9) * 2;
     if (s.cine && s.cine.a === i && f.id === 'seenu' && s.cine.t / s.cine.len > .25) x -= f.face * (s.cine.t - s.cine.len * .25) * .8;
     shadow(x, 46 - Math.min(24, f.y * .12)); effects(s, f, x, true); if (f.shield > 0) { c.strokeStyle = 'rgba(246,178,27,.8)'; c.lineWidth = 6; c.beginPath(); c.ellipse(x, y - 125, 84, 140, 0, 0, 7); c.stroke(); }
-    person(f, an, x, y, 1, face); effects(s, f, x, false);
+    person(f, an, x, y, f.big || 1, face); effects(s, f, x, false);
     if (f.st === 'hit' && f.dazed) for (let j = 0; j < 4; j++) { const a = t * .12 + j * 1.571; A.sign(c, '★', x - f.face * 26 + Math.cos(a) * 48, y - 292 + Math.sin(a) * 12, 30, C.haldi, { skew: 0 }); }
   }
   for (const p of s.proj) { const x = p.x - cam, y = A.GROUND - p.y; if (p.kind === 'rose') { c.save(); c.translate(x, y); c.rotate(p.vx > 0 ? 1.57 : -1.57); c.strokeStyle = '#1d7a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, 44); c.stroke(); A.rose(c, 0, -4, 1.35); c.restore(); if (p.fast) A.sign(c, '♪', x - Math.sign(p.vx) * 60, y - 26, 40, C.haldi); } else A.coco(c, x, y, 1.2, p.t * .22); }
@@ -180,7 +187,7 @@ function draw() {
   for (const f of flashes) A.burst(c, f.x - cam, A.GROUND - f.y, f.r * (.6 + Math.min(1, f.t / 3) * .5), f.col, f.rot);
   for (const p of parts) { c.globalAlpha = 1 - p.t / p.life; c.fillStyle = p.col; const x = p.x - cam, y = A.GROUND - p.y; c.beginPath(); if (p.kind === 1) { c.save(); c.translate(x, y); c.rotate(p.t * .3); c.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); c.restore(); } else { c.arc(x, y, p.r * (p.kind ? .7 : 1 + p.t * .03), 0, 7); c.fill(); } } c.globalAlpha = 1;
   A.foreground(c, s.stage, cam, vw, t, cheer / 30);
-  if (s.flash) { c.fillStyle = 'rgba(20,6,14,.45)'; c.fillRect(-20, -20, vw + 40, 760); const f = s.a[s.flash.i], z = clamp(s.flash.t / 10, 0, 1); person(f, anims[f.i], f.x - cam, A.GROUND - f.y, 1 + .12 * z); }
+  if (s.flash) { c.fillStyle = 'rgba(20,6,14,.45)'; c.fillRect(-20, -20, vw + 40, 760); const f = s.a[s.flash.i], z = clamp(s.flash.t / 10, 0, 1); person(f, anims[f.i], f.x - cam, A.GROUND - f.y, (f.big || 1) + .12 * z); }
   if (s.jam) { c.strokeStyle = 'rgba(255,245,210,.35)'; c.lineWidth = 2; for (let i = 0; i < 5; i++) { const x = (i * 311 + Math.floor(t / 5) * 97) % vw; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 6, 720); c.stroke(); } c.fillStyle = 'rgba(150,90,20,.16)'; c.fillRect(0, 0, vw, 720); }
   c.restore(); bars(s); words();
 }
@@ -201,14 +208,14 @@ function sherFx(f, m, k, x, d, G) {
   if (m.key === 'dP') { const gx = x + d * 4, gy = G - 246, r = 1 - k / 9; c.fillStyle = `rgba(255,252,225,${.75 * r + .1})`; c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx + d * 165, gy - 40); c.lineTo(gx + d * 165, gy + 150); c.fill(); A.cut(c, A.P(Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.2832 + k * .1, q = (i % 2 ? 14 : i % 4 ? 38 : 66) * (.5 + r); return (i ? 'L' : 'M') + (gx + Math.cos(a) * q) + ' ' + (gy + Math.sin(a) * q); }).join('') + 'Z'), '#fffdf0', null, 4); }
 }
 function bars(s) {
-  const W = Math.min(470, vw / 2 - 150), mx = s.climax ? 300 : 1000;
+  const W = Math.min(470, vw / 2 - 150);
   s.a.forEach((f, i) => {
-    c.save(); if (i) { c.translate(vw, 0); c.scale(-1, 1); }
+    const mx = f.max; c.save(); if (i) { c.translate(vw, 0); c.scale(-1, 1); }
     c.fillStyle = A.INK; c.fillRect(98, 22, W + 12, 36); const w = W * f.hp / mx, g = W * (f.ghost = f.ghost == null || f.ghost < f.hp ? f.hp : f.ghost + (f.hp - f.ghost) * .06) / mx; c.fillStyle = '#5a2a22'; c.fillRect(104, 28, W, 24); c.fillStyle = '#fff'; c.fillRect(104, 28, g, 24); c.fillStyle = f.hp < mx * .2 ? '#ff4b3a' : f.d.side === 'bolly' ? C.pink : '#2fae7e'; c.fillRect(104, 28, w, 24); c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(104, 28, w, 8); if (f.shield) { c.fillStyle = C.haldi; c.fillRect(104, 44, W * f.shield / 1000, 8); }
     c.fillStyle = A.INK; c.fillRect(98, 84, 236, 20); const full = f.taali >= 100; c.fillStyle = full ? (Math.floor(tnow / 6) & 1 ? '#fff6b8' : C.haldi) : '#c98a16'; c.fillRect(102, 88, 228 * f.taali / 100, 12); c.fillStyle = 'rgba(255,241,207,.7)'; c.fillRect(102 + 57, 86, 2, 16);
     for (let k = 0; k < 2; k++) { c.beginPath(); for (let j = 0; j < 10; j++) { const a = j * .628 - 1.571, r = j % 2 ? 6 : 13; c.lineTo(W + 92 - k * 32 + Math.cos(a) * r, 74 + Math.sin(a) * r); } c.closePath(); c.fillStyle = f.wins > k ? C.haldi : 'rgba(43,18,15,.55)'; c.fill(); c.lineWidth = 3; c.strokeStyle = A.INK; c.stroke(); }
     c.fillStyle = f.d.side === 'bolly' ? C.pink : C.green; c.beginPath(); c.arc(54, 60, 44, 0, 7); c.fill(); c.save(); c.clip(); c.translate(48, 104); c.scale(.72, .72); c.lineJoin = 'round'; c.drawImage(portrait(f.id, f.hp < mx * .2 ? 'hit' : 'n'), -90, -140); c.restore(); c.lineWidth = 7; c.strokeStyle = A.INK; c.beginPath(); c.arc(54, 60, 44, 0, 7); c.stroke(); c.restore();
-    A.sign(c, f.d.name, i ? vw - 106 : 106, 70, 23, C.cream, { align: i ? 'right' : 'left', depth: 1, skew: 0 });
+    A.sign(c, i && rival && rival.v && rival.n && !rival.x ? `${rival.n} ka ${f.d.name}` : f.d.name, i ? vw - 106 : 106, 70, 23, C.cream, { align: i ? 'right' : 'left', depth: 1, skew: 0 });
     A.sign(c, full ? 'SUPER!' : f.cut ? 'TAALI' : f.taali >= 25 ? 'TAALI + CUT!' : 'TAALI', i ? vw - 350 : 350, 95, 18, full ? C.haldi : C.cream, { align: i ? 'right' : 'left', depth: 1, skew: 0 });
   });
   const x = vw / 2; c.fillStyle = A.INK; c.beginPath(); c.arc(x, 48, 42, 0, 7); c.fill(); c.fillStyle = C.cream; c.beginPath(); c.arc(x, 48, 35, 0, 7); c.fill(); c.fillStyle = 'rgba(43,18,15,.16)'; for (let i = 0; i < 5; i++) { const a = i * 1.257 + tnow * .02; c.beginPath(); c.arc(x + Math.cos(a) * 23, 48 + Math.sin(a) * 23, 8, 0, 7); c.fill(); }
@@ -231,12 +238,22 @@ function drawTitle() {
 
 /* ---------- Choosing ---------- */
 let turn = 0;
+// Against a daily villain or a friend's hero the rival is fixed: only your own hero is chosen.
+const locked = () => !!(daily || (rival && rival.v)), mercy = () => !Y.done(days, daily.n) && Y.tries(days, daily.n) >= 3;
+const who = () => (rival && rival.n) || 'Dost';
+function openDaily() { rival = null; daily = Y.villain(today()); Object.assign(setup, { b: daily.id, stage: daily.stage, level: 'normal' }); openPick('cpu'); }
+function openRevenge() { daily = null; Object.assign(setup, { b: rival.v, stage: rival.g, level: rival.l }); openPick('cpu'); }
+function info() {
+  const box = $('info'), on = locked(); box.hidden = !on; if (!on) return; const v = D.FIGHTERS[setup.b].name;
+  if (daily) { const w = D.TWISTS[daily.twist], k = Y.alive(days, daily.n), n = Y.tries(days, daily.n); $('ph').textContent = `Villain #${daily.n}: ${v}`; box.textContent = `${w.name}. ${w.text}\n` + (Y.done(days, daily.n) ? `Done today! 🔥 ${k}. Next villain in ${Y.left(Date.now())}.` : (k ? `🔥 ${k}. Win today to keep your streak.` : 'Win to start a streak.') + (mercy() ? ' Mummy ki dua: he hits half as hard now.' : n ? ` Take ${n + 1}.` : '')); }
+  else { $('ph').textContent = rival.x ? `Beat ${v} for ${who()}` : `Beat ${who()} ka ${v}`; box.textContent = 'Pick your hero.' + (rival.s ? ` Score to beat: ₹${rival.s} crore.` : ''); }
+}
 function openPick(mode) { setup.mode = mode; turn = 0; show('pick'); renderPick(); }
 function renderPick() {
   const duel = setup.mode === 'duel'; $('ph').textContent = setup.mode === 'practice' ? 'Who is rehearsing?' : turn ? (duel ? 'Player 2, pick your hero' : 'Pick your rival') : duel ? 'Player 1, pick your hero' : 'Pick your hero';
-  $('cards').replaceChildren(...D.ORDER.map((id) => { const f = D.FIGHTERS[id], b = el('button', 'card ' + f.side), art = el('div', 'art'); art.append(cardArt(id)); b.append(art, el('b', '', f.name), el('span', '', `${f.about} ${f.style}. ${f.diff}.`)); if (setup.a === id) b.append(el('i', 'tag p1', duel ? 'P1' : 'YOU')); if (setup.b === id && setup.mode !== 'practice') b.append(el('i', 'tag p2', duel ? 'P2' : 'CPU')); b.onclick = () => { Snd.play('tick'); if (turn) setup.b = id; else setup.a = id; if (setup.mode !== 'practice') turn ^= 1; renderPick(); }; return b; }));
+  $('cards').replaceChildren(...D.ORDER.map((id) => { const f = D.FIGHTERS[id], b = el('button', 'card ' + f.side), art = el('div', 'art'); art.append(cardArt(id)); b.append(art, el('b', '', f.name), el('span', '', `${f.about} ${f.style}. ${f.diff}.`)); if (setup.a === id) b.append(el('i', 'tag p1', duel ? 'P1' : 'YOU')); if (setup.b === id && setup.mode !== 'practice') b.append(el('i', 'tag p2', duel ? 'P2' : daily ? 'VILLAIN' : 'CPU')); b.onclick = () => { Snd.play('tick'); if (turn) setup.b = id; else setup.a = id; if (setup.mode !== 'practice' && !locked()) turn ^= 1; renderPick(); }; return b; }));
   const opts = (box, o, key) => box.replaceChildren(...Object.entries(o).map(([k, n]) => { const b = el('button', 'b sm', n); b.setAttribute('aria-pressed', setup[key] === k); b.onclick = () => { setup[key] = k; renderPick(); }; return b; }));
-  opts($('stages'), D.STAGES, 'stage'); opts($('levels'), { easy: 'Easy', normal: 'Normal', hard: 'Hard' }, 'level'); $('levels').hidden = setup.mode !== 'cpu'; $('keys').innerHTML = HELP[setup.mode]; $('keys').hidden = touch;
+  opts($('stages'), D.STAGES, 'stage'); opts($('levels'), { easy: 'Easy', normal: 'Normal', hard: 'Hard' }, 'level'); $('stages').hidden = locked(); $('levels').hidden = locked() || setup.mode !== 'cpu'; info(); $('keys').innerHTML = HELP[setup.mode]; $('keys').hidden = touch;
 }
 const cardCache = {}; const cardArt = (id) => { if (!cardCache[id]) cardCache[id] = A.sheet(300, 260, (k) => { k.translate(150, 382); k.scale(1.25, 1.25); k.lineJoin = 'round'; A.puppet(k, id, A.POSE.idle[id], { mood: 'n', t: 24, cloud: false }); }); const n = el('canvas'); n.width = 300; n.height = 260; n.getContext('2d').drawImage(cardCache[id], 0, 0); return n; };
 function openSnacks() {
@@ -252,7 +269,18 @@ function finish() {
   if (solo) { cfg.seen = true; cfg.losses = won ? 0 : cfg.losses + 1; store(); }
   const kind = solo && !won ? 'loss' : r.perfect ? 'perfect' : r.comeback ? 'comeback' : r.time ? 'time' : r.close ? 'close' : 'easy';
   result = { ...r, winner: w.id, loser: l.id, won, crore: D.crore(r), title: D.TITLES.map(pick), review: D.REVIEWS[kind], stars: { loss: 1, perfect: 5, comeback: 4.5, time: 2, close: 3.5, easy: 4 }[kind] };
-  const beat = rival && won && solo ? (result.crore > rival.s ? `Dost ka ₹${rival.s} crore toot gaya!` : `Dost abhi bhi aage hai: ₹${rival.s} crore.`) : ''; $('oh').textContent = solo ? (won ? 'Blockbuster!' : 'Flop! Retake?') : w.d.name + ' wins!'; $('op').textContent = beat || (won ? `Collection: ₹${result.crore} crore. Ab dost ko bhejo.` : l.d.lose); poster($('poster').getContext('2d'), result); pic = null; { const mine = result; blob().then((b) => { if (mine === result) pic = b; }); } show('over'); Snd.play('clap'); $('share').focus({ preventScroll: true });
+  const top = result.crore > (rival ? rival.s : 0); let head = solo ? (won ? 'Blockbuster!' : 'Flop! Retake?') : w.d.name + ' wins!', text = won ? `Collection: ₹${result.crore} crore. Ab dost ko bhejo.` : l.d.lose, send = solo && !won ? 'Ask a friend for badla' : 'Share on WhatsApp';
+  if (daily) {
+    days = Y.record(days, daily.n, won); try { localStorage.setItem('fullfilmy-daily', JSON.stringify(days)); } catch (e) { /* private mode */ }
+    const k = Y.alive(days, daily.n), n = Y.tries(days, daily.n); head = won ? 'Villain khatam!' : 'Villain jeet gaya!'; send = won ? 'Share your streak' : send;
+    text = won ? `Take ${n}. 🔥 Streak ${k}${days.best > k ? ` (best ${days.best})` : ''}. Next villain in ${Y.left(Date.now())}.` : Y.done(days, daily.n) ? 'You already won today. Your streak is safe.' : `Take ${n} flop.` + (mercy() ? ' Mummy ki dua: he hits half as hard next time.' : k ? ` Win today to keep 🔥 ${k}.` : ' One more?');
+    result.tag = won ? `Villain #${daily.n} khatam! Take ${n}, streak ${k}` : `Villain #${daily.n} abhi zinda hai!`;
+  } else if (rival && rival.v) {
+    head = won ? 'Badla poora!' : 'Badla adhoora!'; if (won) send = 'Send badla back';
+    text = !won ? (rival.x ? `${w.d.name} ab do logon ko hara chuka hai.` : `${who()} abhi bhi aage. Rematch?`) : rival.s ? (top ? `₹${result.crore} crore. ${who()} ka ₹${rival.s} crore bhi toot gaya!` : `Jeet gaye! Lekin ₹${rival.s} crore abhi bhi ${who()} ka hai.`) : `${who()} ka badla ho gaya. ₹${result.crore} crore!`;
+    if (won) result.tag = rival.x ? `${who()} ka badla poora!` : `${who()} ka ${l.d.name} gaya!`;
+  } else if (rival && won && solo) text = top ? `Dost ka ₹${rival.s} crore toot gaya!` : `Dost abhi bhi aage hai: ₹${rival.s} crore.`;
+  $('oh').textContent = head; $('op').textContent = text; $('share').textContent = send; $('name').value = cfg.name; $('name').hidden = !solo || !!daily; poster($('poster').getContext('2d'), result); pic = null; { const mine = result; blob().then((b) => { if (mine === result) pic = b; }); } show('over'); Snd.play('clap'); $('share').focus({ preventScroll: true });
 }
 const starRow = (k, x, y, n, r) => { for (let i = 0; i < 5; i++) { const p = new Path2D(); for (let j = 0; j < 10; j++) { const a = j * .628 - 1.571, q = j % 2 ? r * .45 : r; p.lineTo(x + (i - 2) * r * 2.3 + Math.cos(a) * q, y + Math.sin(a) * q); } p.closePath(); k.fillStyle = '#6d4a3c'; k.fill(p); if (n > i) { k.save(); k.beginPath(); k.rect(x + (i - 2) * r * 2.3 - r, y - r, r * 2 * Math.min(1, n - i), r * 2); k.clip(); k.fillStyle = C.haldi; k.fill(p); k.restore(); } k.lineWidth = 6; k.strokeStyle = A.INK; k.stroke(p); } };
 function poster(k, r) {
@@ -264,14 +292,30 @@ function poster(k, r) {
   A.sign(k, r.title[0].toUpperCase(), 40, 150, 175, C.cream, { align: 'left', rot: -.04, max: 700, side: '#5c0d1e' }); A.sign(k, r.title[1].toUpperCase(), 40, 330, 215, C.haldi, { align: 'left', rot: -.04, max: 720, side: '#5c0d1e' }); A.sign(k, r.title[2].toUpperCase(), 48, 490, 100, C.cream, { align: 'left', rot: -.04, max: 620, side: '#5c0d1e' });
   k.fillStyle = A.INK; k.fillRect(0, 1440, W, 480); k.fillStyle = C.haldi; k.fillRect(0, 1440, W, 14);
   A.sign(k, `₹${r.crore} CRORE`, W / 2, 1528, 132, C.haldi, { max: 960, side: '#8c1019' }); k.fillStyle = C.cream; k.textAlign = 'center'; k.textBaseline = 'middle'; k.font = '600 32px "Trebuchet MS","Segoe UI",Roboto,sans-serif'; k.fillText("producer's figure", W / 2, 1612); starRow(k, W / 2, 1668, r.stars, 30);
-  k.fillStyle = C.cream; k.font = 'italic 600 38px "Trebuchet MS","Segoe UI",Roboto,sans-serif'; k.fillText(`“${r.review}”`, W / 2, 1744, 1020); A.sign(k, 'Tera hero mere hero se jeet sakta hai?', W / 2, 1812, 52, C.cream, { max: 1000, depth: 3 });
+  k.fillStyle = C.cream; k.font = 'italic 600 38px "Trebuchet MS","Segoe UI",Roboto,sans-serif'; k.fillText(`“${r.review}”`, W / 2, 1744, 1020); A.sign(k, r.tag || 'Tera hero mere hero se jeet sakta hai?', W / 2, 1812, 52, C.cream, { max: 1000, depth: 3 });
   const host = location.hostname && !/^(localhost|127\.)/.test(location.hostname) ? '   ' + (location.host + location.pathname).replace(/(index\.html)?$/, '').replace(/\/$/, '') : ''; k.font = '34px ' + A.FONT; k.fillStyle = C.haldi; k.fillText('FULL FILMY' + host, W / 2, 1878, 1000);
 }
-function link() { const q = new URLSearchParams({ a: setup.a, b: setup.b, g: setup.stage, l: setup.level }); if (result.won && setup.mode === 'cpu') q.set('s', result.crore); return location.origin + location.pathname + '?' + q; }
+// v: the hero to beat. s: the score to beat. n: the sender's name. r: how many times this feud has gone back and forth.
+// x=1: the sender lost, so the friend fights the one who beat them. d=1: the daily villain. a and b: a plain pair, as in older links.
+function link() {
+  const q = new URLSearchParams(), me = clean(cfg.name);
+  if (daily) q.set('d', 1);
+  else if (setup.mode === 'cpu') { q.set('v', result.winner); q.set('g', setup.stage); q.set('l', setup.level); if (result.won) q.set('s', result.crore); else q.set('x', 1); if (me) q.set('n', me); q.set('r', Math.min(99, (rival && rival.r || 0) + 1)); }
+  else { q.set('a', setup.a); q.set('b', setup.b); q.set('g', setup.stage); }
+  return location.origin + location.pathname + '?' + q;
+}
+function message() {
+  const W = D.FIGHTERS[result.winner].name, L = D.FIGHTERS[result.loser].name;
+  if (daily) { const n = Y.tries(days, daily.n), v = D.FIGHTERS[daily.id].name, x = '❌'.repeat(Math.min(6, Y.done(days, daily.n) ? n - 1 : n)); return Y.done(days, daily.n) ? `Aaj Ka Villain #${daily.n}: ${v} (${D.TWISTS[daily.twist].name})\n${x}✅ Take ${n} 🔥${Y.alive(days, daily.n)}\nTum kar loge?` : `Villain #${daily.n} ${v} ne mujhe hara diya ${x} Mera badla lo!`; }
+  if (setup.mode !== 'cpu') return `${result.title.join(' ')}: ₹${result.crore} crore! Tera hero mere hero se jeet sakta hai?`;
+  if (!result.won) return `${W} ne mujhe hara diya. Mera badla lo!`;
+  if (rival && rival.v) return `${rival.x ? `${who()} ka badla poora!` : `${who()} ka ${L} gaya!`} ${D.ROASTS[result.loser]} Mere ${W} ne ₹${result.crore} crore kamaye. Ab tumhari baari!`;
+  return `${result.title.join(' ')}: ₹${result.crore} crore! Mere ${W} ko hara sakte ho?`;
+}
 let pic = null; const blob = () => new Promise((ok) => $('poster').toBlob(ok, 'image/png'));
 async function share() {
   // The picture is made as soon as the match ends, so this runs inside the tap and is not blocked as a popup.
-  const text = `${result.title.join(' ')}: ₹${result.crore} crore! Tera hero mere hero se jeet sakta hai? ${link()}`; const f = pic && new File([pic], 'full-filmy-poster.png', { type: 'image/png' });
+  const text = `${message()} ${link()}`; const f = pic && new File([pic], 'full-filmy-poster.png', { type: 'image/png' });
   if (f && navigator.canShare && touch && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
 }
@@ -289,17 +333,28 @@ function roll(o) {
   const begin = () => { addEventListener('resize', go); go(); }; Snd.ready().then(begin, begin);
 }
 for (const [id, v] of [['loud', true], ['quiet', false]]) $(id).onclick = () => { cfg.sound = v; cfg.asked = true; store(); labels(); $('mic').hidden = true; roll(after); };
-for (const b of all('[data-side]')) b.onclick = () => { const bol = b.dataset.side === 'bolly'; if (rival) { roll({ mode: 'cpu', a: rival.a, b: rival.b, stage: rival.g, level: rival.l }); return; } roll({ mode: 'cpu', a: bol ? 'sher' : 'seenu', b: bol ? 'seenu' : 'sher', stage: bol ? 'set' : 'talkies', level: 'easy' }); };
-for (const b of all('[data-go]')) b.onclick = () => { rival = null; openPick(b.dataset.go); };
+for (const b of all('[data-side]')) b.onclick = () => { const bol = b.dataset.side === 'bolly'; if (rival && rival.v) { openRevenge(); return; } daily = null; if (rival) { roll({ mode: 'cpu', a: rival.a, b: rival.b, stage: rival.g, level: rival.l }); return; } roll({ mode: 'cpu', a: bol ? 'sher' : 'seenu', b: bol ? 'seenu' : 'sher', stage: bol ? 'set' : 'talkies', level: 'easy' }); };
+for (const b of all('[data-go]')) b.onclick = () => { rival = daily = null; openPick(b.dataset.go); };
+$('daily').onclick = openDaily; $('name').oninput = () => { cfg.name = clean($('name').value); store(); }; $('name').onchange = () => { $('name').value = cfg.name; };
 for (const b of all('[data-set]')) b.onclick = () => { const k = b.dataset.set; cfg[k] = !cfg[k]; store(); labels(); if (k === 'sound') { cfg.asked = true; store(); Snd.set(cfg.sound); Snd.hush(paused && screen === 'fight'); } };
-$('pback').onclick = () => show('title'); $('start').onclick = () => roll({}); $('pbtn').onclick = () => pause(true); $('res').onclick = () => pause(false); $('quit').onclick = () => { paused = false; $('pause').hidden = true; Snd.hush(false); Snd.music(null); home(); };
-$('again').onclick = () => startMatch({}); $('home').onclick = () => { rival = null; home(); openPick(setup.mode); }; $('share').onclick = share; $('save').onclick = save;
-function home() { show('title'); $('ask').textContent = 'Bollywood or Tollywood?'; $('sides').children[1].hidden = false; $('sides').children[0].textContent = 'Bollywood'; }
+$('pback').onclick = () => home(); $('start').onclick = () => roll({}); $('pbtn').onclick = () => pause(true); $('res').onclick = () => pause(false); $('quit').onclick = () => { paused = false; $('pause').hidden = true; Snd.hush(false); Snd.music(null); home(); };
+$('again').onclick = () => startMatch({}); $('home').onclick = () => { if (daily) { openDaily(); return; } if (!locked()) rival = null; openPick(setup.mode); }; $('out').onclick = () => { rival = null; Snd.music(null); home(); }; $('share').onclick = share; $('save').onclick = save;
+function home() {
+  daily = null; show('title'); const v = Y.villain(today()), k = Y.alive(days, v.n); $('daily').textContent = `Aaj ka villain: ${D.FIGHTERS[v.id].name}` + (Y.done(days, v.n) ? ' ✓' : '') + (k ? ` 🔥${k}` : '');
+  $('sides').children[1].hidden = !!rival; $('sides').children[0].textContent = !rival ? 'Bollywood' : rival.v ? 'Badla lo!' : 'Accept the challenge';
+  const n = (id) => D.FIGHTERS[id].name; $('ask').textContent = !rival ? 'Bollywood or Tollywood?' : !rival.v ? `${n(rival.a)} vs ${n(rival.b)}` + (rival.s ? `. Dost ka score: ₹${rival.s} crore` : '') : rival.x ? `${n(rival.v)} ne ${who()} ko hara diya. Badla loge?` : `${who()} ka ${n(rival.v)}: ₹${rival.s} crore. Badla loge?` + (rival.r > 1 ? ` (Round ${rival.r})` : '');
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && screen === 'title') home(); });
 // The browser only allows sound after a tap, so a saved "on" starts with the first one.
 addEventListener('pointerdown', () => { if (cfg.sound && !Snd.on) Snd.set(true); }, { once: true }); addEventListener('keydown', () => { if (cfg.sound && !Snd.on) Snd.set(true); }, { once: true });
 
 /* ---------- Start. A friend's link carries two fighters and a score to beat; anything unknown is ignored. ---------- */
-home(); labels(); setTouch();
-{ const q = new URLSearchParams(location.search), has = (o, k) => Object.hasOwn(o, k || ''), a = q.get('a'), b = q.get('b'), s = +q.get('s'); if (has(D.FIGHTERS, a) && has(D.FIGHTERS, b)) { rival = { a, b, g: has(D.STAGES, q.get('g')) ? q.get('g') : 'set', l: has(D.LEVELS, q.get('l')) ? q.get('l') : 'normal', s: Number.isInteger(s) && s > 0 && s < 1000 ? s : 0 }; $('ask').textContent = `${D.FIGHTERS[a].name} vs ${D.FIGHTERS[b].name}` + (rival.s ? `. Dost ka score: ₹${rival.s} crore` : ''); $('sides').children[0].textContent = 'Accept the challenge'; $('sides').children[1].hidden = true; } }
+{
+  const q = new URLSearchParams(location.search), has = (o, k) => Object.hasOwn(o, k || ''), a = q.get('a'), b = q.get('b'), v = q.get('v'), num = (k, top) => { const n = Number(q.get(k)); return Number.isInteger(n) && n > 0 && n < top ? n : 0; };
+  const rest = { g: has(D.STAGES, q.get('g')) ? q.get('g') : 'set', l: has(D.LEVELS, q.get('l')) ? q.get('l') : 'normal', s: num('s', 1000) };
+  if (has(D.FIGHTERS, v) && (rest.s || q.get('x') === '1')) rival = { v, ...rest, x: q.get('x') === '1', n: clean(q.get('n')), r: num('r', 100) };
+  else if (has(D.FIGHTERS, a) && has(D.FIGHTERS, b)) rival = { a, b, ...rest };
+  home(); labels(); setTouch(); if (!rival && q.get('d') === '1') openDaily();
+}
 requestAnimationFrame(frame);
 })();

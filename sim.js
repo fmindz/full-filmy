@@ -16,6 +16,7 @@ function fighter(id, i) {
 function create(o) {
   const s = { f: 0, seed: (o.seed >>> 0) || 1, stage: o.stage || 'set', mode: o.mode || 'cpu', fair: !!o.fair, gentle: o.gentle | 0, boost: o.boost | 0, a: [fighter(o.a, 0), fighter(o.b, 1)],
     phase: 'intro', pt: 0, round: 1, climax: false, clock: 60 * SEC, freeze: 0, flash: null, cutT: 0, cine: null, thr: null, jam: 0, proj: [], traps: [], evt: null, winner: -1, last: null, ev: [], quiet: 0, first: false };
+  s.tw = D.TWISTS[o.twist] || {}; if (s.tw.big) s.a[1].big = s.tw.big;
   // boost: index + 1 of a new player whose first super fills at double speed.
   // gentle: index + 1 of the human whose CPU rival must go easy.
   s.mul = [s.gentle === 2 ? .5 : 1, s.gentle === 1 ? .5 : 1];
@@ -23,17 +24,18 @@ function create(o) {
 }
 const rnd = (s) => { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; };
 const emit = (s, type, o) => s.ev.push(Object.assign({ type }, o));
-const maxHp = (s) => (s.climax ? 300 : HP);
+const maxHp = (s, f) => Math.round((s.climax ? 300 : HP) * (s.tw.hp ? s.tw.hp[f.i] : 1));
 
 function begin(s) {
   s.clock = (s.climax ? 20 : 60) * SEC; s.phase = 'intro'; s.pt = 0; s.proj = []; s.traps = []; s.cine = s.flash = s.thr = null; s.freeze = s.cutT = s.jam = s.quiet = 0; s.first = false;
   s.evt = s.fair || s.mode === 'practice' || s.climax ? null : { at: Math.floor((25 + rnd(s) * 15) * SEC), on: false, warned: false, x: -70, done: false };
   for (const f of s.a) {
-    Object.assign(f, { x: MARKS[f.i], y: 0, vx: 0, vy: 0, push: 0, face: f.i ? -1 : 1, st: 'idle', t: 0, mv: null, chain: '', conn: '', hits: 0, combo: 0, hp: maxHp(s), shield: 0, pop: false, mass: true, armor: 0, stun: 0, buf: null, inv: 0, hurt: 0, lastHurt: 0, ready: false, whiffs: 0 });
+    Object.assign(f, { x: MARKS[f.i], y: 0, vx: 0, vy: 0, push: 0, face: f.i ? -1 : 1, st: 'idle', t: 0, mv: null, chain: '', conn: '', hits: 0, combo: 0, hp: maxHp(s, f), max: maxHp(s, f), shield: 0, pop: false, mass: true, armor: 0, stun: 0, buf: null, inv: 0, hurt: 0, lastHurt: 0, ready: false, whiffs: 0 });
     if (f.pick === 'samosa') f.shield = 80;
     if (f.pick === 'cola') gain(s, f, 25);
     if (f.pick === 'popcorn') f.pop = true;
     f.pick = '';
+    if (s.tw.full || (s.tw.drama && f.i)) gain(s, f, 100);
     if (f.id === 'sher') gain(s, f, 10);
     if (s.mode === 'practice') f.taali = 100;
   }
@@ -90,7 +92,7 @@ function press(s, f, inp) {
   return e;
 }
 function control(s, f, o, inp) {
-  const spd = 4.3 * f.d.speed * (f.id === 'seeti' && s.clock < 15 * SEC && s.mode !== 'practice' ? 1.1 : 1);
+  const spd = 4.3 * (s.tw.speed || 1) * f.d.speed * (f.id === 'seeti' && s.clock < 15 * SEC && s.mode !== 'practice' ? 1.1 : 1);
   f.t++; if (f.inv) f.inv--;
   if (f.buf && --f.buf.n < 0) f.buf = null;
   switch (f.st) {
@@ -123,7 +125,7 @@ function control(s, f, o, inp) {
     case 'fall': if (f.y <= 0 && f.vy <= 0) { f.y = 0; f.vx = 0; set(f, 'down'); emit(s, 'land', { i: f.i }); } return;
     case 'down': f.vx = 0; if (f.t > 24 || (f.t > 10 && f.buf)) { set(f, 'rise'); f.buf = null; f.inv = 22; } return;
     case 'rise': if (f.t > 14) { set(f, 'idle'); f.hits = 0; } return;
-    case 'taunt': if (f.t >= 50) { gain(s, f, 15); set(f, 'idle'); } return;
+    case 'taunt': if (f.t >= 50) { gain(s, f, f.i && s.tw.drama || 15); set(f, 'idle'); } return;
   }
 }
 function attack(s, f, o) {
@@ -193,7 +195,7 @@ function connect(s, a, v, m, inp, src) {
   }
   if (v.st !== 'hit') v.hits = 0;
   const dmg = hurt(s, a, v, m.dmg * (SCALE[v.hits] || .4)); v.hits++; a.best = Math.max(a.best, v.hits); a.combo = v.hits;
-  const armoured = (v.st === 'attack' && v.armor > 0) || (v.id === 'seenu' && v.mass && v.y <= 0);
+  const armoured = (v.st === 'attack' && v.armor > 0) || (v.id === 'seenu' && v.mass && v.y <= 0) || (s.tw.drama && v.i && v.st === 'taunt');
   s.freeze = Math.max(s.freeze, m.stop);
   emit(s, 'hit', { i: v.i, by: a.i, key: m.key, dmg, n: v.hits, x: (v.x * 2 + (src ? src.x : a.x)) / 3, y: m.lvl === 'low' ? 30 : m === N.air || m.key === 'K' ? 120 : 135, armoured });
   if (!s.first) { s.first = true; emit(s, 'first', {}); }
@@ -278,7 +280,7 @@ function cine(s) {
 }
 function body(s, f) {
   if (f.y > 0 && !(f.st === 'attack' && f.mv && f.mv.swing)) {
-    f.y += f.vy; f.vy -= GRAV;
+    f.y += f.vy; f.vy -= GRAV * (s.tw.grav || 1);
     if (f.y <= 0) { f.y = 0; if (f.st === 'jump') { f.vy = 0; f.vx = 0; const m = f.mv; f.mv = null; if (m && !f.conn) emit(s, 'whiff', { i: f.i }); set(f, 'idle'); emit(s, 'land', { i: f.i, soft: 1 }); } }
   }
   if (Math.abs(f.push) > .3) { f.x += f.push; f.push *= .82; } else f.push = 0;
@@ -326,7 +328,7 @@ function finish(s) {
   if (s.mode === 'practice') { for (const f of s.a) { f.taali = 100; if (f.hp <= 0) f.hp = 1; if (f.st === 'idle' && f.hp < HP && s.pt - f.lastHurt > 50) f.hp = HP; } return; }
   const ko = a.hp <= 0 || b.hp <= 0, time = s.clock <= 0;
   if (!ko && !time) return;
-  let w = a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1;
+  const ra = a.hp / a.max, rb = b.hp / b.max; let w = ra === rb ? -1 : ra > rb ? 0 : 1;
   if (s.climax && w < 0) w = a.total >= b.total ? 0 : 1;
   if (w < 0) { a.wins++; b.wins++; } else s.a[w].wins++;
   const win = w >= 0 ? s.a[w] : null;
