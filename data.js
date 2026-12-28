@@ -85,7 +85,7 @@ globalThis.FF = {
       entry: 'Arbon, kharbon!', win: 'Hisaab barabar. Bill bhej dena.', lose: 'Chashma... koi mera chashma uthao...',
     },
   },
-  ORDER: ['prem', 'seeti', 'sher', 'seenu', 'kobbari'],
+  ORDER: ['sher', 'prem', 'seeti', 'seenu', 'kobbari'],
 
   SNACKS: {
     P: { id: 'samosa', name: 'Samosa', text: '80-health shield' },

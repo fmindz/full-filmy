@@ -1,12 +1,12 @@
 'use strict';
 /* Every sound is made in code, except the clips in voice.js. Off until the player turns it on. */
 (() => {
-let ac = null, out, mus, noise, on = false, song = null, next = 0, beat = 0, timer = 0, talk = null; const lines = {};
+let ac = null, out, mus, noise, on = false, song = null, next = 0, beat = 0, timer = 0, talk = null, ready = Promise.resolve(); const lines = {};
 function boot() {
   if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
   ac = new A(); const lim = ac.createDynamicsCompressor(); lim.threshold.value = -12; lim.connect(ac.destination); out = ac.createGain(); out.gain.value = .55; out.connect(lim); mus = ac.createGain(); mus.gain.value = .3; mus.connect(lim);
   noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  for (const [id, b64] of Object.entries(globalThis.Voice || {})) ac.decodeAudioData(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer).then((b) => { lines[id] = b; }, () => { /* no voice, the caption still shows */ });
+  ready = Promise.all(Object.entries(globalThis.Voice || {}).map(([id, b64]) => ac.decodeAudioData(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer).then((b) => { lines[id] = b; }, () => { /* no voice, the caption still shows */ })));
 }
 function tone(f, f2, len, vol, type = 'sine', at = 0, to = out, cut = 0) { const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + len); let n = o; if (cut) { const q = ac.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = cut; o.connect(q); n = q; } n.connect(g); g.connect(to); o.start(t); o.stop(t + len + .03); return o; }
 function hiss(f, f2, len, vol, q = 1, type = 'bandpass', at = 0, to = out) { const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + len); s.connect(b); b.connect(g); g.connect(to); s.start(t, Math.random() * .5, len + .02); }
@@ -41,6 +41,8 @@ globalThis.Snd = {
   play(n, ...a) { if (on && ac && ac.state === 'running') FX[n](...a); },
   music(s) { song = s; beat = 0; }, get on() { return on; },
   set(v) { on = v; if (v) { boot(); if (ac) ac.resume(); if (!timer) timer = setInterval(pump, 90); } else if (ac) ac.suspend(); },
+  // Resolves when the clips can play. Never waits longer than .8 s.
+  ready() { return ac && on ? Promise.race([Promise.all([ready, ac.resume()]), new Promise((r) => setTimeout(r, 800))]) : Promise.resolve(); },
   hush(v) { if (ac && on) v ? ac.suspend() : ac.resume(); },
 };
 })();

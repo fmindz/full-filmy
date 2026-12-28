@@ -7,7 +7,7 @@ const cv = $('g'), c = cv.getContext('2d', { alpha: false }), clamp = (v, a, b) 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /* ---------- Saved choices ---------- */
-let cfg = { sound: false, shake: true, fair: false, seen: false, losses: 0 };
+let cfg = { sound: false, shake: true, fair: false, seen: false, losses: 0, asked: false };
 try { const v = JSON.parse(localStorage.getItem('fullfilmy') || '{}'); for (const k in cfg) if (typeof v[k] === typeof cfg[k]) cfg[k] = v[k]; } catch (e) { /* private mode */ }
 if (!localStorageSet() && matchMedia('(prefers-reduced-motion:reduce)').matches) cfg.shake = false;
 function localStorageSet() { try { return !!localStorage.getItem('fullfilmy'); } catch (e) { return false; } }
@@ -24,10 +24,10 @@ function size() {
 addEventListener('resize', size); size();
 
 /* ---------- Match state ---------- */
-let screen = 'title', sim = null, anims = [], cpu = null, setup = { mode: 'cpu', a: 'seeti', b: 'seenu', stage: 'set', level: 'normal' }, paused = false, rival = null;
+let screen = 'title', sim = null, anims = [], cpu = null, setup = { mode: 'cpu', a: 'sher', b: 'seenu', stage: 'set', level: 'normal' }, paused = false, rival = null;
 let cam = 160, shake = 0, parts = [], pops = null, bubble = null, line = null, lineAt = -999, used = new Set(), cheer = 0, streak = [0, 0], demo = null, done = {}, hint = 0, overT = 0, stars = [], flashes = [];
 
-function show(id) { screen = id; for (const s of ['title', 'pick', 'over']) $(s).hidden = s !== id; $('ib').hidden = id !== 'fight'; $('touch').hidden = id !== 'fight' || !touch; $('snack').hidden = true; $('hint').hidden = true; $('moves').hidden = !(id === 'fight' && setup.mode === 'practice'); }
+function show(id) { screen = id; document.body.classList.toggle('film', id === 'fight' || id === 'over'); for (const s of ['title', 'pick', 'over']) $(s).hidden = s !== id; $('ib').hidden = id !== 'fight'; $('touch').hidden = id !== 'fight' || !touch; $('snack').hidden = true; $('hint').hidden = true; $('moves').hidden = !(id === 'fight' && setup.mode === 'practice'); }
 function startMatch(o) {
   Object.assign(setup, o); const st = setup, first = st.mode === 'cpu' && !cfg.seen, ease = st.mode === 'cpu' && st.level === 'easy' && (first || cfg.losses >= 2);
   const seed = (Math.random() * 4294967295) >>> 0;
@@ -223,7 +223,7 @@ function words() {
 
 /* ---------- Title ---------- */
 function drawTitle() {
-  if (!demo) demo = [{ id: 'seeti', face: 1, i: 0 }, { id: 'seenu', face: -1, i: 1 }].map((f) => ({ f, an: A.makeAnim(f.id) }));
+  if (!demo) demo = [{ id: 'sher', face: 1, i: 0 }, { id: 'seenu', face: -1, i: 1 }].map((f) => ({ f, an: A.makeAnim(f.id) }));
   const cx = 800 - vw / 2; A.backdrop(c, 'set', cx, vw, tnow, null); const swing = tnow % 240;
   demo.forEach((d, k) => { const p = (swing > 120 + k * 50 && swing < 150 + k * 50 ? A.taunt[d.f.id] : A.POSE.idle[d.f.id]).slice(); p[0] += Math.sin(tnow * .08 + k) * 1.5; for (let i = 0; i < 13; i++) d.an.cur[i] += (p[i] - d.an.cur[i]) * .2; d.an.o = { t: tnow, mood: k ? 'n' : 'angry' }; const x = vw / 2 + (k ? 1 : -1) * Math.min(410, vw * .36); shadow(x, 60); person(d.f, d.an, x, A.GROUND, 1.42, d.f.face); });
   A.sign(c, 'FULL FILMY', vw / 2, 170, 176, C.haldi, { rot: -.05, side: '#8c1019', max: vw * .72, depth: 12 }); A.sign(c, 'Film khatam. Fight shuru.', vw / 2, 290, 40, C.cream, { rot: -.03 });
@@ -278,10 +278,21 @@ async function share() {
 async function save() { const b = pic || await blob(); if (!b) return; const u = URL.createObjectURL(b), a = el('a'); a.href = u; a.download = 'full-filmy-poster.png'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 
 /* ---------- Buttons ---------- */
-for (const b of all('[data-side]')) b.onclick = () => { const bol = b.dataset.side === 'bolly'; if (rival) { startMatch({ mode: 'cpu', a: rival.a, b: rival.b, stage: rival.g, level: rival.l }); return; } startMatch({ mode: 'cpu', a: bol ? 'seeti' : 'seenu', b: bol ? 'seenu' : 'seeti', stage: bol ? 'set' : 'talkies', level: 'easy' }); };
+// The first match asks about sound once. Then it waits for the clips, so the entry line is never missed.
+let going = false, after = null;
+function roll(o) {
+  if (going) return; if (!cfg.asked && !cfg.sound) { after = o; $('mic').hidden = false; $('loud').focus(); return; }
+  // Upright phones: go full screen and sideways where the browser allows it. Others see the "Phone ghumao" card.
+  if (touch && innerHeight > innerWidth && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => window.screen.orientation.lock('landscape')).catch(() => { /* not allowed here */ });
+  if (cfg.sound) Snd.set(true); going = true;
+  const go = () => { if (touch && innerHeight > innerWidth) { document.body.classList.add('film'); return; } removeEventListener('resize', go); going = false; startMatch(o); };
+  const begin = () => { addEventListener('resize', go); go(); }; Snd.ready().then(begin, begin);
+}
+for (const [id, v] of [['loud', true], ['quiet', false]]) $(id).onclick = () => { cfg.sound = v; cfg.asked = true; store(); labels(); $('mic').hidden = true; roll(after); };
+for (const b of all('[data-side]')) b.onclick = () => { const bol = b.dataset.side === 'bolly'; if (rival) { roll({ mode: 'cpu', a: rival.a, b: rival.b, stage: rival.g, level: rival.l }); return; } roll({ mode: 'cpu', a: bol ? 'sher' : 'seenu', b: bol ? 'seenu' : 'sher', stage: bol ? 'set' : 'talkies', level: 'easy' }); };
 for (const b of all('[data-go]')) b.onclick = () => { rival = null; openPick(b.dataset.go); };
-for (const b of all('[data-set]')) b.onclick = () => { const k = b.dataset.set; cfg[k] = !cfg[k]; store(); labels(); if (k === 'sound') { Snd.set(cfg.sound); Snd.hush(paused && screen === 'fight'); } };
-$('pback').onclick = () => show('title'); $('start').onclick = () => startMatch({}); $('pbtn').onclick = () => pause(true); $('res').onclick = () => pause(false); $('quit').onclick = () => { paused = false; $('pause').hidden = true; Snd.hush(false); Snd.music(null); home(); };
+for (const b of all('[data-set]')) b.onclick = () => { const k = b.dataset.set; cfg[k] = !cfg[k]; store(); labels(); if (k === 'sound') { cfg.asked = true; store(); Snd.set(cfg.sound); Snd.hush(paused && screen === 'fight'); } };
+$('pback').onclick = () => show('title'); $('start').onclick = () => roll({}); $('pbtn').onclick = () => pause(true); $('res').onclick = () => pause(false); $('quit').onclick = () => { paused = false; $('pause').hidden = true; Snd.hush(false); Snd.music(null); home(); };
 $('again').onclick = () => startMatch({}); $('home').onclick = () => { rival = null; home(); openPick(setup.mode); }; $('share').onclick = share; $('save').onclick = save;
 function home() { show('title'); $('ask').textContent = 'Bollywood or Tollywood?'; $('sides').children[1].hidden = false; $('sides').children[0].textContent = 'Bollywood'; }
 // The browser only allows sound after a tap, so a saved "on" starts with the first one.
