@@ -84,8 +84,22 @@ globalThis.FF = {
       setup: 'Kursi lao. Badi wali.',
       entry: 'Arbon, kharbon!', win: 'Hisaab barabar. Bill bhej dena.', lose: 'Chashma... koi mera chashma uthao...',
     },
+    cape: {
+      name: 'Cape Kumar', side: 'bolly', style: 'Glides and tricks', diff: 'Medium', speed: 1.02,
+      about: 'His cape is a stolen hotel curtain.',
+      moves: {
+        fP: { name: 'Cape Jhatka', key: 'fP', dmg: 80, st: 11, ac: 4, rc: 18, hit: 2, blk: -5, reach: 170, lo: 40, hi: 180, lvl: 'mid', push: 9, stop: 7 },
+        fK: { name: 'Udaan', key: 'fK', dmg: 85, st: 15, ac: 8, rc: 22, blk: -9, reach: 80, lo: 0, hi: 190, lvl: 'high', push: 9, stop: 8, kd: 1, dash: 15, swing: 1 },
+        dP: { name: 'Parda Gira', key: 'dP', dmg: 60, st: 8, ac: 8, rc: 19, hit: 0, blk: -8, reach: 88, lo: 0, hi: 190, lvl: 'mid', push: 16, stop: 7, deflect: 1 },
+        S: { name: 'Aandhi Express', key: 'S', dmg: 260, st: 10, ac: 40, rc: 42, blk: -20, reach: 620, lo: 0, hi: 230, lvl: 'mid', push: 12, stop: 10, sup: 1 },
+      },
+      passive: ['Hawa Mein', 'Hold jump to glide down slowly'],
+      throwName: 'PARDA PACK', throwLine: 'Light kisne band ki?!',
+      setup: 'Hawa aayi... shaamat laayi!',
+      entry: 'Cape meri udti hai, haddi teri mudti hai!', win: 'Cape ko press karwa dena.', lose: 'Cape phans gayi thi... warna!',
+    },
   },
-  ORDER: ['sher', 'prem', 'seeti', 'seenu', 'kobbari'],
+  ORDER: ['sher', 'prem', 'seeti', 'seenu', 'kobbari', 'cape'],
 
   // Daily twists. The numbers change the fight in sim.js; big only changes the drawing.
   TWISTS: {
@@ -99,7 +113,7 @@ globalThis.FF = {
   // Said about the loser in a revenge message.
   ROASTS: {
     prem: 'Gaana shuru hone se pehle hi khatam.', seeti: 'Police phir late aayi.', sher: 'Arbon, kharbon... aur ek haar.',
-    seenu: 'Slow motion mein bhi haar gaya.', kobbari: 'Nariyal wala ghar gaya.',
+    seenu: 'Slow motion mein bhi haar gaya.', kobbari: 'Nariyal wala ghar gaya.', cape: 'Cape udi, saath mein izzat bhi.',
   },
 
   SNACKS: {

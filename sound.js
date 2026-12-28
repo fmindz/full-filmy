@@ -1,7 +1,7 @@
 'use strict';
 /* Every sound is made in code, except the clips in voice.js. Off until the player turns it on. */
 (() => {
-let ac = null, out, mus, noise, on = false, song = null, next = 0, beat = 0, timer = 0, talk = null, ready = Promise.resolve(); const lines = {};
+let ac = null, out, mus, noise, on = false, song = null, next = 0, beat = 0, timer = 0, talk = null, wait = null, ready = Promise.resolve(); const lines = {};
 function boot() {
   if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
   ac = new A(); const lim = ac.createDynamicsCompressor(); lim.threshold.value = -12; lim.connect(ac.destination); out = ac.createGain(); out.gain.value = .55; out.connect(lim); mus = ac.createGain(); mus.gain.value = .3; mus.connect(lim);
@@ -16,11 +16,14 @@ const FX = {
   whistle() { for (let i = 0; i < 9; i++) tone(i & 1 ? 2350 : 2550, i & 1 ? 2550 : 2350, .05, .13, 'square', i * .04, out, 3800); }, clap() { for (let i = 0; i < 26; i++) hiss(1300 + Math.random() * 900, 900, .04, .12 * Math.random() + .04, 1.2, 'bandpass', Math.random() * .9); },
   board() { hiss(2600, 1500, .04, .8, .8); tone(900, 500, .04, .4, 'square'); }, pop() { tone(300, 90, .12, .5, 'triangle'); hiss(900, 300, .1, .3); }, violin() { [659, 784, 740, 988].forEach((f, i) => { tone(f, f * 1.01, .3, .11, 'sawtooth', i * .17, out, 2600); tone(f * 1.006, f, .3, .08, 'sawtooth', i * .17, out, 2600); }); }, siren() { for (let i = 0; i < 5; i++) tone(i & 1 ? 620 : 830, i & 1 ? 830 : 620, .3, .1, 'triangle', i * .3); }, thunder() { hiss(260, 50, 1.3, .8, .4, 'lowpass'); tone(80, 30, 1, .4); }, tick() { tone(700, 700, .04, .15, 'triangle'); }, ready() { [523, 659, 784, 1046].forEach((f, i) => tone(f, f, .12, .13, 'triangle', i * .06)); }, slow() { tone(320, 60, .9, .22, 'sawtooth', 0, out, 900); },
   roar() { tone(150, 62, .7, .4, 'sawtooth', 0, out, 700); tone(97, 48, .75, .35, 'square', .02, out, 420); hiss(700, 180, .6, .35, .7); }, throne() { [98, 98, 131, 147, 196].forEach((f, i) => { tone(f, f, .42, .22, 'sawtooth', i * .2, out, 1100); tone(f * 1.5, f * 1.5, .42, .1, 'sawtooth', i * .2, out, 1300); }); tone(80, 45, .5, .6, 'sine', 1); },
-  // Sher Seth's super. The biggest hit lands with the chandelier: 1.97 s in, or .87 s for the short repeat, which skips the start.
-  drop(quick) { const b = lines.drop; if (!b) return FX.throne(); const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime, skip = quick ? 1.1 : 0; s.buffer = b; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(1.5, t + .01); s.connect(g); g.connect(out); mus.gain.setTargetAtTime(.02, t, .03); mus.gain.setTargetAtTime(.3, t + b.duration - skip - .5, .2); s.start(t, skip); },
-  // One voice at a time. The music dips under it.
-  voice(id) { const b = lines[id]; if (!b || talk) return; const s = talk = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; g.gain.value = 1.7; s.connect(g); g.connect(out); mus.gain.setTargetAtTime(.1, t, .04); mus.gain.setTargetAtTime(.3, t + b.duration, .15); s.onended = () => { talk = null; }; s.start(t); },
-  sting(id) { ({ prem: () => FX.violin(), seeti: () => { FX.whistle(); }, seenu: () => { [98, 98, 147].forEach((f, i) => tone(f, f, .5, .28, 'sawtooth', i * .28, out, 800)); }, kobbari: () => { FX.thunder(); [294, 311, 294].forEach((f, i) => tone(f, f, .5, .1, 'triangle', i * .3)); }, sher: () => { if (lines.sher) FX.voice('sher'); else { FX.roar(); FX.throne(); } } })[id](); },
+  // The super of Sher Seth and Cape Kumar. The biggest hit lands with the blow: 1.97 s in, or .87 s for the short repeat, which skips the start.
+  drop(quick) { const b = lines.drop; if (!b) return FX.throne(); const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime, skip = quick ? 1.1 : 0; s.buffer = b; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(1.5, t + .01); s.connect(g); g.connect(out); mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(.02, t, .03); mus.gain.setTargetAtTime(.3, t + b.duration - skip - .5, .2); s.start(t, skip); },
+  // One voice at a time. The music dips under it. now: this line replaces the one being spoken; otherwise another speaker's line waits its turn.
+  voice(id, now) {
+    const b = lines[id]; if (!b) return; if (talk && !now) { if (talk.id !== id) wait = id; return; } if (talk) { talk.onended = null; talk.stop(); } wait = null;
+    const s = talk = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.id = id; s.buffer = b; g.gain.value = 1.7; s.connect(g); g.connect(out); mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(.1, t, .04); mus.gain.setTargetAtTime(.3, t + b.duration, .15); s.onended = () => { talk = null; if (wait) FX.voice(wait); }; s.start(t);
+  },
+  sting(id) { ({ prem: () => FX.violin(), seeti: () => { FX.whistle(); }, seenu: () => { [98, 98, 147].forEach((f, i) => tone(f, f, .5, .28, 'sawtooth', i * .28, out, 800)); }, kobbari: () => { FX.thunder(); [294, 311, 294].forEach((f, i) => tone(f, f, .5, .1, 'triangle', i * .3)); }, sher: () => { if (lines.sher) FX.voice('sher'); else { FX.roar(); FX.throne(); } }, cape: () => { if (lines.cape) FX.voice('cape'); else { hiss(300, 1500, .7, .4, 1.2); FX.siren(); } } })[id](); },
 };
 // Two short original loops: dhol plus brass. 0 = rest. Numbers are semitones above the root.
 const SONGS = {

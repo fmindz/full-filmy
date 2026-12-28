@@ -3,12 +3,12 @@
    The day changes at midnight in India, so everyone gets the same villain. */
 (() => {
 const DAY = 864e5, IST = 5.5 * 36e5, FIRST = Date.UTC(2026, 11, 28) / DAY;
-const VILLAINS = ['kobbari', 'seenu', 'prem', 'sher', 'seeti'], TWISTS = ['full', 'moon', 'drama', 'xl', 'fast', 'glass'];
+const VILLAINS = ['kobbari', 'seenu', 'prem', 'sher', 'seeti', 'cape'], TWISTS = ['full', 'moon', 'drama', 'xl', 'fast', 'glass'];
 const mod = (a, n) => ((a % n) + n) % n;
 const day = (now) => Math.floor((now + IST) / DAY) - FIRST + 1;
 const left = (now) => { const m = Math.ceil((DAY - mod(now + IST, DAY)) / 6e4); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
-// Five villains and six twists: no pair repeats for 30 days.
-const villain = (n) => ({ n, id: VILLAINS[mod(n - 1, 5)], twist: TWISTS[mod(n - 1, 6)], stage: mod(n, 2) ? 'talkies' : 'set' });
+// Six villains and six twists. The twist slips one place every six days, so no pair repeats for 36 days.
+const villain = (n) => ({ n, id: VILLAINS[mod(n - 1, 6)], twist: TWISTS[mod(n - 1 + Math.floor((n - 1) / 6), 6)], stage: mod(n, 2) ? 'talkies' : 'set' });
 const EMPTY = { last: 0, streak: 0, best: 0, skip: -99, tday: 0, tries: 0, won: 0 };
 function read(o) { const r = { ...EMPTY }; if (o && typeof o === 'object') for (const k in r) if (Number.isInteger(o[k])) r[k] = o[k]; return r; }
 // One missed day is forgiven, at most once in 7 days.

@@ -10,12 +10,13 @@ const STYLE = {
   seenu: { near: 90, far: 280, use: { fP: .8, fK: .5, dP: .25 } },
   kobbari: { near: 120, far: 330, use: { fP: .9, fK: .9, dP: .4 } },
   sher: { near: 90, far: 220, use: { fP: .8, fK: .5, dP: .5 } },
+  cape: { near: 90, far: 240, use: { fP: .8, fK: .6, dP: .4 } },
 };
 // Quicker reactions change which moves pay off, so a level can replace some of the numbers above.
 const BY_LEVEL = {
   easy: {},
   normal: { seenu: { use: { fP: .65 } } },
-  hard: { prem: { near: 150, far: 350, use: { fP: .4, fK: .65 } }, seenu: { use: { fP: .86, fK: .2 } }, sher: { use: { fP: .48 } } },
+  hard: { prem: { near: 150, far: 350, use: { fP: .4, fK: .65 } }, seenu: { use: { fP: .86, fK: .2 } }, sher: { use: { fP: .48 } }, cape: { use: { fK: .12 } } },
 };
 const styleOf = (id, level) => { const s = STYLE[id], o = BY_LEVEL[level][id] || {}; return { ...s, ...o, use: { ...s.use, ...o.use } }; };
 function make(i, level, seed, gentle) {
@@ -48,7 +49,7 @@ function make(i, level, seed, gentle) {
     const danger = o.st === 'attack' && o.mv && o.mv.reach && dist < o.mv.reach + 110 && o.t <= o.mv.st + o.mv.ac + 4, air = o.st === 'jump' && dist < 210;
     if ((danger || air) && o.id !== judged) { judged = o.id; blocking = rnd() < L.block; delay = L.react[0] + Math.floor(rnd() * (L.react[1] - L.react[0] + 1)); if (blocking) { plan = []; hold = B | I.B | (o.key === 'sweep' ? I.D : 0); holdN = 20; if (air && rnd() < .45) { plan = me.id === 'seenu' ? [I.D, I.D | I.P, I.D | I.P] : []; if (plan.length) holdN = 0; } } }
     const shot = o.proj.find((p) => (me.x - p.x) * p.vx > 0 && Math.abs(me.x - p.x) < 260);
-    if (shot && !plan.length && holdN <= 0 && rnd() < L.block * .16) { if (me.id === 'prem' && rnd() < .5) plan = [I.D, I.D | I.P, I.D | I.P]; else if (rnd() < .5) plan = [I.U | F, I.U | F]; else { hold = B | I.B; holdN = 24; } }
+    if (shot && !plan.length && holdN <= 0 && rnd() < L.block * .16) { if ((me.id === 'prem' || me.id === 'cape') && rnd() < .5) plan = [I.D, I.D | I.P, I.D | I.P]; else if (rnd() < .5) plan = [I.U | F, I.U | F]; else { hold = B | I.B; holdN = 24; } }
     // Seeing the rival guard for a while invites a grab.
     if (!plan.length && holdN <= 0 && me.st !== 'attack' && (o.st === 'guard' || o.st === 'block') && dist < 125 && rnd() < L.rate * .09) press(I.G);
 
@@ -85,6 +86,7 @@ function make(i, level, seed, gentle) {
         if (me.id === 'seenu') { add('fP', dist > 110 && dist < 340); add('fK', dist < 200); add('dP', o.y > 40 && dist < 170); }
         if (me.id === 'kobbari') { add('fP', dist > 230 && dist < 400 && !s.proj.some((p) => p.own === i)); add('fK', dist > 130 && dist < 250); add('dP', dist > 260 && s.traps.filter((t) => t.own === i).length < 2); }
         if (me.id === 'sher') { add('fP', dist > 95 && dist < 200); add('fK', dist < 245); add('dP', dist < 155); }
+        if (me.id === 'cape') { add('fP', dist > 95 && dist < 185); add('fK', dist > 130 && dist < 240); add('dP', dist < 110); }
         if (opt.length) { const k = opt[Math.floor(rnd() * opt.length)]; const d = k[0] === 'd' ? I.D : F; press(d | (k[1] === 'P' ? I.P : I.K)); return 0; }
       }
       if (dist < 118) { const z = rnd(); if (z < .44) press(I.P); else if (z < .68) press(I.K); else if (z < .82) press(I.D | I.K); else press(I.G); return 0; }

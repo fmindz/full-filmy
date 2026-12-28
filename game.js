@@ -70,13 +70,13 @@ function handle(ev) {
     case 'block': Snd.play('block'); flashes.push({ x: e.x + sim.a[e.i].face * 34, y: 125, r: 26, t: 0, col: '#9fe4ff', rot: 0 }); if (hint === 2 && e.i === 0) hint = 3; break;
     case 'whiff': if (++streak[e.i] === 3 && human(e.i)) { director('whiff'); streak[e.i] = 0; } break;
     case 'idle': director('idle'); break;
-    case 'taunt': tick('taunt'); if (sim.a[e.i].id === 'sher') { say(e.i, sim.a[e.i].d.entry, 100); Snd.play('voice', 'sher'); } director('taunt'); break;
+    case 'taunt': tick('taunt'); if (sim.a[e.i].id === 'sher') { say(e.i, sim.a[e.i].d.entry, 100); Snd.play('voice', 'sher'); } if (sim.a[e.i].id === 'cape') { say(e.i, 'Ha ha ha ha!', 60); Snd.play('voice', 'capeLaugh'); } director('taunt'); break;
     case 'grab': say(1 - e.i, sim.a[e.i].d.throwLine, 40); Snd.play('swing'); break;
     case 'thrown': tick('grab', e.i); director('grab'); break;
     case 'tech': pop('NICE TRY!', vw / 2, 260, 64, '#9fe4ff'); Snd.play('block'); break;
-    case 'super': say(e.i, sim.a[e.i].d.setup, 50); tick('S', e.i); Snd.play('board'); if (hint === 3 && e.i === 0) hint = 0; break;
-    case 'cine': pop(sim.a[e.i].d.moves.S.name.toUpperCase(), vw / 2, 170, 104, C.haldi, 62); Snd.play({ prem: 'violin', seeti: 'siren', seenu: 'slow', kobbari: 'thunder', sher: 'drop' }[sim.a[e.i].id], e.len < 100); break;
-    case 'throw': Snd.play('swing'); break; case 'deflect': Snd.play('pop'); pop('SAANS!', sim.a[e.i].x - cam, 260, 60, '#a7dfe0'); break;
+    case 'super': say(e.i, sim.a[e.i].d.setup, 50); if (sim.a[e.i].id === 'cape' && sim.a[e.i].supers === 1) Snd.play('voice', 'capeSuper', true); tick('S', e.i); Snd.play('board'); if (hint === 3 && e.i === 0) hint = 0; break;
+    case 'cine': pop(sim.a[e.i].d.moves.S.name.toUpperCase(), vw / 2, 170, 104, C.haldi, 62); Snd.play({ prem: 'violin', seeti: 'siren', seenu: 'slow', kobbari: 'thunder', sher: 'drop', cape: 'drop' }[sim.a[e.i].id], e.len < 100); break;
+    case 'throw': Snd.play('swing'); break; case 'deflect': Snd.play('pop'); pop(sim.a[e.i].id === 'cape' ? 'PARDA!' : 'SAANS!', sim.a[e.i].x - cam, 260, 60, '#a7dfe0'); break;
     case 'plant': Snd.play('pop'); break; case 'pop': Snd.play('pop'); sparks(e.x, e.y, 10, e.kind === 'coco' ? ['#7a4a22', '#fff8ea'] : [C.red, C.haldi]); break;
     case 'ready': if (human(e.i)) Snd.play('ready'); if (e.i === 0) director('ready'); if (hint && e.i === 0) hint = 3; break;
     case 'heal': pop('NARIYAL PAANI!', sim.a[e.i].x - cam, 250, 54, '#9df0a8'); break; case 'popcorn': sparks(sim.a[e.i].x, 120, 18, ['#fff8ea', '#ffe07a']); break;
@@ -195,12 +195,18 @@ function effects(s, f, x, behind) {
   if (f.st !== 'attack' || !f.mv || s.cine) return; const m = f.mv, k = f.t - m.st, on = k > 0 && k <= m.ac + 4, d = f.face, G = A.GROUND;
   if (f.id === 'kobbari' && m.key === 'fK' && behind && f.t > 5 && k <= m.ac) { const y = G - f.y - 265; c.lineWidth = 12; c.strokeStyle = A.INK; c.beginPath(); c.moveTo(x - d * 90, -20); c.quadraticCurveTo(x - d * 50, y * .5, x + d * 12, y + 20); c.stroke(); c.lineWidth = 7; c.strokeStyle = '#d9a35a'; c.stroke(); }
   if (behind || !on) return;
-  if (f.id === 'sher') sherFx(f, m, k, x, d, G);
+  if (f.id === 'sher') sherFx(f, m, k, x, d, G); if (f.id === 'cape') capeFx(f, m, k, x, d, G);
   if (f.id === 'prem' && m.key === 'fK') { const len = 300 * Math.min(1, k / 3), y = G - 158; const w = (o) => Array.from({ length: 13 }, (_, i) => [x + d * (30 + len * i / 12), y + Math.sin(i * 1.1 + f.t * .8) * 11 * (i / 12) + o]); const top = w(-10), bot = w(10).reverse(); A.cut(c, A.P('M' + top.concat(bot).map((q) => q.join(' ')).join('L') + 'Z'), C.haldi, '#c57f0c', 5, 0, -7); }
   if (f.id === 'prem' && m.key === 'dP') { c.strokeStyle = 'rgba(220,250,250,.9)'; c.lineWidth = 6; for (let i = 0; i < 3; i++) { const r = 130 - ((k * 6 + i * 40) % 110); c.beginPath(); c.arc(x + d * 20, G - 190, r, d > 0 ? -.8 : Math.PI - .8, d > 0 ? .8 : Math.PI + .8); c.stroke(); } }
   if (f.id === 'seeti' && m.key === 'fP') for (let i = 0; i < 3; i++) { const r = 34 + i * 40 + k * 4; for (const [lw, col] of [[13, A.INK], [7, i % 2 ? '#fff' : C.haldi]]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); c.arc(x + d * 32, G - 168, r, d > 0 ? -.55 : Math.PI - .55, d > 0 ? .55 : Math.PI + .55); c.stroke(); } }
   if (f.id === 'seenu' && m.key === 'fP') for (let i = 0; i < 6; i++) { const q = i / 5, h = (30 + 46 * Math.sin(q * 3)) * (1 - Math.max(0, k - 5) / 6); const X = x + d * (60 + q * 280); A.cut(c, A.P(`M${X - 26} ${G + 6} L${X - 8} ${G - h} L${X + 4} ${G - h * .5} L${X + 16} ${G - h * .8} L${X + 28} ${G + 6}Z`), i % 2 ? C.haldi : '#ff7a2a', null, 4); }
   if (f.id === 'seenu' && m.key === 'dP') { for (let i = 0; i < 5; i++) { const X = x + d * (30 + i * 26), y = G - 190 - i * 14 - k * 6; for (const [lw, col] of [[11, A.INK], [6, '#e9fff0']]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); c.moveTo(X, y + 60); c.quadraticCurveTo(X + d * 26, y + 20, X + d * 6, y - 40); c.stroke(); } } }
+}
+function capeFx(f, m, k, x, d, G) {
+  const row = (n, fn) => Array.from({ length: n + 1 }, (_, i) => fn(i / n));
+  if (m.key === 'fP') { const len = 175 * Math.sin(Math.min(1, k / 3) * 1.571) * (k > 6 ? .8 : 1), y = (u, o) => G - 140 + Math.sin(u * 5 - k * .9) * 16 * u + o * (14 + u * 40); A.curtain(c, row(7, (u) => [x + d * (34 + len * u), y(u, -1)]), row(7, (u) => [x + d * (34 + len * u), y(u, 1)])); }
+  if (m.key === 'fK') for (let i = 0; i < 4; i++) { const y = G - f.y - 60 - i * 36, z = 40 + (i * 37 % 50); for (const [lw, col] of [[8, A.INK], [4, '#fff']]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); c.moveTo(x - d * 90, y + 14); c.lineTo(x - d * (90 + z), y + 20); c.stroke(); } }
+  if (m.key === 'dP') { const h = 205 * Math.min(1, k / 3), X = (u) => x + d * (34 + u * 78); A.curtain(c, row(6, (u) => [X(u), G - 226]), row(6, (u) => [X(u) + Math.sin(k * .8 + u * 9) * 5, G - 226 + h + Math.sin(u * 19) * 7])); for (const [lw, col] of [[13, A.INK], [6, '#f2c33c']]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); c.moveTo(x + d * 18, G - 230); c.lineTo(x + d * 128, G - 230); c.stroke(); } }
 }
 function sherFx(f, m, k, x, d, G) {
   if (m.key === 'fP') { const len = 36 + 150 * Math.sin(Math.min(1, k / 4) * 1.571) * (k > 5 ? .8 : 1), y = G - 132 + Math.sin(k * .7) * 10; for (const [lw, col] of [[9, A.INK], [4, '#f2c33c']]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); c.moveTo(x + d * 40, G - 142); c.lineTo(x + d * len, y); c.stroke(); } A.locket(c, x + d * (len + 10), y, 2.1); }

@@ -280,7 +280,7 @@ function cine(s) {
 }
 function body(s, f) {
   if (f.y > 0 && !(f.st === 'attack' && f.mv && f.mv.swing)) {
-    f.y += f.vy; f.vy -= GRAV * (s.tw.grav || 1);
+    f.y += f.vy; f.vy -= GRAV * (s.tw.grav || 1) * (f.id === 'cape' && f.st === 'jump' && f.vy < 0 && f.prev & I.U ? .4 : 1);
     if (f.y <= 0) { f.y = 0; if (f.st === 'jump') { f.vy = 0; f.vx = 0; const m = f.mv; f.mv = null; if (m && !f.conn) emit(s, 'whiff', { i: f.i }); set(f, 'idle'); emit(s, 'land', { i: f.i, soft: 1 }); } }
   }
   if (Math.abs(f.push) > .3) { f.x += f.push; f.push *= .82; } else f.push = 0;
