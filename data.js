@@ -82,7 +82,7 @@ globalThis.FF = {
       passive: ['Entry Music', 'Starts every round with 10 extra Taali'],
       throwName: 'HAATH MILAO', throwLine: 'Seth, angoothi chubh rahi hai!',
       setup: 'Kursi lao. Badi wali.',
-      entry: 'Main late nahi hoon. Music lamba tha.', win: 'Hisaab barabar. Bill bhej dena.', lose: 'Chashma... koi mera chashma uthao...',
+      entry: 'Arbon, kharbon!', win: 'Hisaab barabar. Bill bhej dena.', lose: 'Chashma... koi mera chashma uthao...',
     },
   },
   ORDER: ['prem', 'seeti', 'sher', 'seenu', 'kobbari'],

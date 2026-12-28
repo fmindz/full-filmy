@@ -63,12 +63,12 @@ function handle(ev) {
     case 'block': Snd.play('block'); flashes.push({ x: e.x + sim.a[e.i].face * 34, y: 125, r: 26, t: 0, col: '#9fe4ff', rot: 0 }); if (hint === 2 && e.i === 0) hint = 3; break;
     case 'whiff': if (++streak[e.i] === 3 && human(e.i)) { director('whiff'); streak[e.i] = 0; } break;
     case 'idle': director('idle'); break;
-    case 'taunt': tick('taunt'); director('taunt'); break;
+    case 'taunt': tick('taunt'); if (sim.a[e.i].id === 'sher') { say(e.i, sim.a[e.i].d.entry, 100); Snd.play('voice', 'sher'); } director('taunt'); break;
     case 'grab': say(1 - e.i, sim.a[e.i].d.throwLine, 40); Snd.play('swing'); break;
     case 'thrown': tick('grab', e.i); director('grab'); break;
     case 'tech': pop('NICE TRY!', vw / 2, 260, 64, '#9fe4ff'); Snd.play('block'); break;
     case 'super': say(e.i, sim.a[e.i].d.setup, 50); tick('S', e.i); Snd.play('board'); if (hint === 3 && e.i === 0) hint = 0; break;
-    case 'cine': pop(sim.a[e.i].d.moves.S.name.toUpperCase(), vw / 2, 170, 104, C.haldi, 62); Snd.play({ prem: 'violin', seeti: 'siren', seenu: 'slow', kobbari: 'thunder', sher: 'throne' }[sim.a[e.i].id]); break;
+    case 'cine': pop(sim.a[e.i].d.moves.S.name.toUpperCase(), vw / 2, 170, 104, C.haldi, 62); Snd.play({ prem: 'violin', seeti: 'siren', seenu: 'slow', kobbari: 'thunder', sher: 'drop' }[sim.a[e.i].id], e.len < 100); break;
     case 'throw': Snd.play('swing'); break; case 'deflect': Snd.play('pop'); pop('SAANS!', sim.a[e.i].x - cam, 260, 60, '#a7dfe0'); break;
     case 'plant': Snd.play('pop'); break; case 'pop': Snd.play('pop'); sparks(e.x, e.y, 10, e.kind === 'coco' ? ['#7a4a22', '#fff8ea'] : [C.red, C.haldi]); break;
     case 'ready': if (human(e.i)) Snd.play('ready'); if (e.i === 0) director('ready'); if (hint && e.i === 0) hint = 3; break;
