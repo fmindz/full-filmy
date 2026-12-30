@@ -33,7 +33,8 @@ addEventListener('resize', size); size();
 let screen = 'title', sim = null, anims = [], cpu = null, setup = { mode: 'cpu', a: 'sher', b: 'seenu', stage: 'set', level: 'normal' }, paused = false, rival = null, daily = null;
 let cam = 160, shake = 0, parts = [], pops = null, bubble = null, line = null, lineAt = -999, used = new Set(), cheer = 0, streak = [0, 0], demo = null, done = {}, hint = 0, overT = 0, stars = [], flashes = [];
 
-function show(id) { screen = id; document.body.classList.toggle('film', id === 'fight' || id === 'over'); for (const s of ['title', 'pick', 'over']) $(s).hidden = s !== id; $('ib').hidden = id !== 'fight'; $('touch').hidden = id !== 'fight' || !touch; $('snack').hidden = true; $('hint').hidden = true; $('moves').hidden = !(id === 'fight' && setup.mode === 'practice'); }
+const playing = () => screen === 'fight' || screen === 'ring';
+function show(id) { screen = id; document.body.classList.toggle('film', id === 'fight' || id === 'over' || id === 'ring'); document.body.classList.toggle('ring', id === 'ring'); for (const s of ['title', 'pick', 'over', 'room']) $(s).hidden = s !== id; $('ib').hidden = !playing(); $('touch').hidden = !playing() || !touch; $('pad').querySelector('.c').textContent = id === 'ring' ? 'JUMP' : 'CUT!'; if (id === 'ring') for (const b of all('#pad .c, #pad .hint')) b.classList.remove('off', 'hint'); $('snack').hidden = true; $('hint').hidden = true; $('moves').hidden = !(id === 'fight' && setup.mode === 'practice'); }
 function startMatch(o) {
   Object.assign(setup, o); const st = setup, first = st.mode === 'cpu' && !cfg.seen, ease = st.mode === 'cpu' && st.level === 'easy' && (first || cfg.losses >= 2);
   // After three lost takes at a daily villain, he hits half as hard. The page says so.
@@ -102,9 +103,10 @@ const bits = (map) => { let b = 0; for (const k of keys) b |= map[k] || 0; retur
 const K = (s) => s.split(' ').map((k) => `<kbd>${k}</kbd>`).join('');
 const HELP = { cpu: `Move ${K('A D')} or arrows, jump ${K('W')}, crouch ${K('S')} &nbsp; Punch ${K('J')} Kick ${K('K')} Block ${K('U')} Grab ${K('I')} Super ${K('L')} CUT! ${K('O')} Taunt ${K('T')}<br>Specials: towards + punch, towards + kick, down + punch`, duel: `P1: ${K('W A S D')} Punch ${K('F')} Kick ${K('G')} Block ${K('H')} Grab ${K('R')} Super ${K('T')} CUT! ${K('Y')} Taunt ${K('Q')}<br>P2: arrows, number pad ${K('1 2 3 4 5 6 0')} or ${K(', . / ; \' L P')} in the same order` };
 HELP.practice = HELP.cpu;
+HELP.ring = `Walk ${K('W A S D')} or arrows, jump ${K('O')}, run: the same side twice &nbsp; Punch ${K('J')} Kick ${K('K')} Block ${K('U')} Grab ${K('I')} Super ${K('L')} Taunt ${K('T')}<br>Specials: sideways + punch, sideways + kick, block + punch. Run into the ropes to bounce back harder.`;
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && screen === 'fight') { pause(!paused); return; }
-  if (screen !== 'fight' || paused || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Escape' && playing()) { pause(!paused); return; }
+  if (!playing() || paused || e.ctrlKey || e.metaKey || e.altKey) return;
   if (SOLO[e.code] || ONE[e.code] || TWO[e.code]) { e.preventDefault(); keys.add(e.code); fresh.add(e.code); }
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -114,21 +116,22 @@ addEventListener('blur', () => { keys.clear(); padBits = stickBits = 0; if (scre
 document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'fight') pause(true); Snd.hush(document.hidden || paused); });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !touch) { touch = true; setTouch(); } }, true);
-function setTouch() { document.body.classList.toggle('touch', touch); $('duelb').hidden = touch && !matchMedia('(any-pointer:fine)').matches; if (screen === 'fight') $('touch').hidden = !touch; }
+function setTouch() { document.body.classList.toggle('touch', touch); $('duelb').hidden = touch && !matchMedia('(any-pointer:fine)').matches; if (playing()) $('touch').hidden = !touch; }
 {
   const st = $('stick'), base = $('base'), kn = $('knob'); let id = null;
-  const mv = (e) => { const r = base.getBoundingClientRect(), dx = (e.clientX - r.left - r.width / 2) / (r.width / 2), dy = (e.clientY - r.top - r.height / 2) / (r.height / 2), m = Math.hypot(dx, dy), q = m > 1 ? 1 / m : 1; kn.style.transform = `translate(${dx * q * 38}px,${dy * q * 38}px)`; stickBits = m < .3 ? 0 : (dx / m > .38 ? I.R : dx / m < -.38 ? I.L : 0) | (dy / m > .5 ? I.D : dy / m < -.55 ? I.U : 0); };
+  const mv = (e) => { const r = base.getBoundingClientRect(), dx = (e.clientX - r.left - r.width / 2) / (r.width / 2), dy = (e.clientY - r.top - r.height / 2) / (r.height / 2), m = Math.hypot(dx, dy), q = m > 1 ? 1 / m : 1; kn.style.transform = `translate(${dx * q * 38}px,${dy * q * 38}px)`; stickBits = m < .3 ? 0 : (dx / m > .38 ? I.R : dx / m < -.38 ? I.L : 0) | (dy / m > (screen === 'ring' ? .38 : .5) ? I.D : dy / m < (screen === 'ring' ? -.38 : -.55) ? I.U : 0); };
   st.addEventListener('pointerdown', (e) => { id = e.pointerId; try { st.setPointerCapture(id); } catch (x) { /* synthetic event */ } mv(e); }); st.addEventListener('pointermove', (e) => { if (e.pointerId === id) mv(e); });
   const up = (e) => { if (e.pointerId === id) { id = null; stickBits = 0; kn.style.transform = ''; } }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) st.addEventListener(n, up);
   for (const b of all('#pad button')) { const bit = I[b.dataset.k]; b.addEventListener('pointerdown', (e) => { e.preventDefault(); padBits |= bit; pulse |= bit; b.classList.add('dn'); try { b.setPointerCapture(e.pointerId); } catch (x) { /* synthetic event */ } }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { padBits &= ~bit; b.classList.remove('dn'); }); }
-  cv.addEventListener('pointerdown', (e) => { if (screen !== 'fight') return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.height * 720, y = (e.clientY - r.top) / r.height * 720; if (x < 110 && y < 110) pulse |= I.T; });
+  cv.addEventListener('pointerdown', (e) => { if (!playing()) return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.height * 720, y = (e.clientY - r.top) / r.height * 720; if (x < 110 && y < 110) pulse |= I.T; });
 }
+function solo() { let b = bits(SOLO) | padBits | stickBits | pulse; for (const k of fresh) b |= SOLO[k] || 0; fresh.clear(); pulse = 0; return b; }
 function inputs() {
   const add = (m) => { let b = 0; for (const k of fresh) b |= m[k] || 0; return b; };
   const a = setup.mode === 'duel' ? bits(ONE) | add(ONE) : bits(SOLO) | add(SOLO) | padBits | stickBits | pulse, b = setup.mode === 'duel' ? bits(TWO) | add(TWO) : cpu ? cpu(sim) : 0;
   fresh.clear(); pulse = 0; return [a, b];
 }
-function pause(v) { if (screen !== 'fight' || sim.phase === 'over') return; paused = v; $('pause').hidden = !v; $('pkeys').innerHTML = touch ? 'Stick moves. Flick twice to dash. Specials: towards + PUNCH, towards + KICK, down + PUNCH. Tap your portrait to taunt.' : HELP[setup.mode]; keys.clear(); Snd.hush(v); if (v) $('res').focus(); }
+function pause(v) { if (!playing() || (screen === 'fight' && sim.phase === 'over')) return; const ring = screen === 'ring'; paused = v; $('pause').hidden = !v; $('pkeys').innerHTML = ring ? (touch ? 'Stick walks, flick twice sideways to run. Specials: sideways + PUNCH, sideways + KICK, BLOCK + PUNCH.' : HELP.ring) + (Ring.online ? '<br>The others play on while this is open.' : '') : touch ? 'Stick moves. Flick twice to dash. Specials: towards + PUNCH, towards + KICK, down + PUNCH. Tap your portrait to taunt.' : HELP[setup.mode]; keys.clear(); Snd.hush(v && !(ring && Ring.online)); if (v) $('res').focus(); }
 
 /* ---------- Rehearsal ---------- */
 const LIST = [['P', 'Punch', 'J'], ['K', 'Kick', 'K'], ['sweep', 'Sweep', '↓ K'], ['grab', '', 'I'], ['fP', '', '→ J'], ['fK', '', '→ K'], ['dP', '', '↓ J'], ['S', '', 'L']];
@@ -139,13 +142,14 @@ function tick(k, i = 0) { if (i !== 0 || setup.mode !== 'practice' || done[k]) r
 let last = 0, acc = 0, tnow = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(100, now - last); last = now;
-  if (screen === 'fight' && !paused && dt > 24 && dt < 90) { if (++slowFrames > 90 && !plain) { plain = true; slowFrames = 0; } else if (slowFrames > 90 && quality > .8) { quality = Math.max(.75, quality * .8); slowFrames = 0; size(); } } else if (slowFrames > 0) slowFrames -= .5;
+  if (playing() && !paused && dt > 24 && dt < 90) { if (++slowFrames > 90 && !plain) { plain = true; slowFrames = 0; } else if (slowFrames > 90 && quality > .8) { quality = Math.max(.75, quality * .8); slowFrames = 0; size(); } } else if (slowFrames > 0) slowFrames -= .5;
   acc += dt; let n = 0; while (acc >= 1000 / 60 && n < 6) { acc -= 1000 / 60; n++; update(); } if (n === 6) acc = 0; if (n) draw();
 }
 function update() {
   tnow++;
-  if (screen !== 'fight' && screen !== 'over') return;
-  if (paused || (touch && innerHeight > innerWidth)) return;
+  if (screen === 'ring') Ring.tick(solo(), paused || (touch && innerHeight > innerWidth));
+  else if (screen !== 'fight' && screen !== 'over') return;
+  if ((paused || (touch && innerHeight > innerWidth)) && screen !== 'ring') return;
   if (screen === 'fight') {
     // The last blow plays at a third of the speed.
     if (sim.phase === 'ko' && sim.pt < 16 && tnow % 3 && cfg.shake) return;
@@ -178,7 +182,8 @@ function lightUp(s, i, p) { const an = anims[i], o = an.o || { t: tnow }; o.face
 function shadow(x, w) { c.fillStyle = 'rgba(43,18,15,.32)'; c.beginPath(); c.ellipse(x, A.GROUND + 4, w, 12, 0, 0, 7); c.fill(); }
 function draw() {
   c.setTransform(scale, 0, 0, scale, 0, 0); c.lineJoin = c.lineCap = 'round';
-  if (screen === 'title' || screen === 'pick') return drawTitle();
+  if (screen === 'title' || screen === 'pick' || screen === 'room') return drawTitle();
+  if (screen === 'ring') { Ring.draw(c, scale, plain, tnow); return words(); }
   if (!sim) return; const s = sim, t = s.f, sh = cfg.shake ? shake : 0, V = Real.view(cfg.shake), at = [spot(s, 0), spot(s, 1)]; at.forEach((p, i) => lightUp(s, i, p));
   c.save(); c.translate(V.x + (Math.random() - .5) * sh, V.y + (Math.random() - .5) * sh); c.rotate(V.r); c.scale(V.z + Math.abs(V.r) * 1.6, V.z + Math.abs(V.r) * 1.6); c.translate(-V.x, -V.y);
   A.backdrop(c, s.stage, cam, vw, t, s); Real.behind(c, s, cam, vw, t); Real.floor(c, s, cam, vw, t); A.cineBack(c, s, cam, vw); s.a.forEach((f, i) => Real.shadow(c, i, f, at[i].x, f.big || 1));
@@ -243,7 +248,7 @@ const onX = (x) => { const V = Real.view(false); return V.x + (x - V.x) * V.z; }
 function words() {
   if (line) { const a = Math.min(1, line.t / 8, (170 - line.t) / 10); c.globalAlpha = Math.max(0, a); c.font = '600 21px "Trebuchet MS","Segoe UI",Roboto,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(line.text).width + 74, x = vw / 2 - w / 2, y = 150; c.fillStyle = A.INK; c.fillRect(x, y - 19, w, 38); c.save(); c.translate(x + 26, y); A.cut(c, A.P('M-12 -5 L8 -13 L8 13 L-12 5Z'), C.haldi, null, 0); c.fillStyle = C.haldi; c.fillRect(-8, 5, 6, 9); c.restore(); c.fillStyle = C.cream; c.fillText(line.text, vw / 2 + 18, y + 1); c.globalAlpha = 1; }
   if (pops) { const p = pops, k = p.t < 6 ? 1.7 - p.t * .117 : 1; c.globalAlpha = clamp((p.life - p.t) / 7, 0, 1); A.sign(c, p.text, clamp(p.x, Math.min(vw / 2, 30 + p.text.length * p.size * .25), Math.max(vw / 2, vw - 30 - p.text.length * p.size * .25)), p.y >= 240 && p.y <= 300 ? clamp(onY(p.y), (p.size < 100 ? 208 : 232) + (line ? 18 : 0), p.y) : p.y, p.size * k, p.col, { rot: p.rot, max: vw * .82 }); c.globalAlpha = 1; }
-  if (bubble) { const f = sim.a[bubble.f], x0 = onX(f.x - cam); c.font = '600 24px "Trebuchet MS","Segoe UI",Roboto,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(bubble.text).width + 44, x = clamp(x0, w / 2 + 12, vw - w / 2 - 12), y = onY(272) - Math.min(60, f.y * .4), k = Math.min(1, bubble.t / 6); c.save(); c.translate(x, y + 60); c.scale(k, k); c.translate(-x, -y - 60); const tx = clamp(x0 + f.face * 12, x - w / 2 + 30, x + w / 2 - 30); A.cut(c, A.P(`M${x - w / 2} ${y - 26} h${w} v52 H${tx + 14} l${f.face * 2 - 14} 24 l-10 -24 H${x - w / 2}Z`), '#fffaf0', null, 5); c.fillStyle = A.INK; c.fillText(bubble.text, x, y + 1); c.restore(); }
+  if (bubble && sim) { const f = sim.a[bubble.f], x0 = onX(f.x - cam); c.font = '600 24px "Trebuchet MS","Segoe UI",Roboto,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(bubble.text).width + 44, x = clamp(x0, w / 2 + 12, vw - w / 2 - 12), y = onY(272) - Math.min(60, f.y * .4), k = Math.min(1, bubble.t / 6); c.save(); c.translate(x, y + 60); c.scale(k, k); c.translate(-x, -y - 60); const tx = clamp(x0 + f.face * 12, x - w / 2 + 30, x + w / 2 - 30); A.cut(c, A.P(`M${x - w / 2} ${y - 26} h${w} v52 H${tx + 14} l${f.face * 2 - 14} 24 l-10 -24 H${x - w / 2}Z`), '#fffaf0', null, 5); c.fillStyle = A.INK; c.fillText(bubble.text, x, y + 1); c.restore(); }
 }
 
 /* ---------- Title ---------- */
@@ -347,7 +352,7 @@ function roll(o) {
   // Upright phones: go full screen and sideways where the browser allows it. Others see the "Phone ghumao" card.
   if (touch && innerHeight > innerWidth && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => window.screen.orientation.lock('landscape')).catch(() => { /* not allowed here */ });
   if (cfg.sound) Snd.set(true); going = true;
-  const go = () => { if (touch && innerHeight > innerWidth) { document.body.classList.add('film'); return; } removeEventListener('resize', go); going = false; startMatch(o); };
+  const go = () => { if (touch && innerHeight > innerWidth) { document.body.classList.add('film'); return; } removeEventListener('resize', go); going = false; if (typeof o === 'function') o(); else startMatch(o); };
   const begin = () => { addEventListener('resize', go); go(); }; Snd.ready().then(begin, begin);
 }
 for (const [id, v] of [['loud', true], ['quiet', false]]) $(id).onclick = () => { cfg.sound = v; cfg.asked = true; store(); labels(); $('mic').hidden = true; roll(after); };
@@ -355,7 +360,7 @@ for (const b of all('[data-side]')) b.onclick = () => { const bol = b.dataset.si
 for (const b of all('[data-go]')) b.onclick = () => { rival = daily = null; openPick(b.dataset.go); };
 $('daily').onclick = openDaily; $('name').oninput = () => { cfg.name = clean($('name').value); store(); }; $('name').onchange = () => { $('name').value = cfg.name; };
 for (const b of all('[data-set]')) b.onclick = () => { const k = b.dataset.set; cfg[k] = !cfg[k]; store(); labels(); if (k === 'sound') { cfg.asked = true; store(); Snd.set(cfg.sound); Snd.hush(paused && screen === 'fight'); } };
-$('pback').onclick = () => home(); $('start').onclick = () => roll({}); $('pbtn').onclick = () => pause(true); $('res').onclick = () => pause(false); $('quit').onclick = () => { paused = false; $('pause').hidden = true; Snd.hush(false); Snd.music(null); home(); };
+$('pback').onclick = () => home(); $('start').onclick = () => roll({}); $('pbtn').onclick = () => pause(true); $('res').onclick = () => pause(false); $('quit').onclick = () => { paused = false; $('pause').hidden = true; Snd.hush(false); Snd.music(null); if (screen === 'ring') { Ring.quit(); Ring.open(); } else home(); };
 $('again').onclick = () => startMatch({}); $('home').onclick = () => { if (daily) { openDaily(); return; } if (!locked()) rival = null; openPick(setup.mode); }; $('out').onclick = () => { rival = null; Snd.music(null); home(); }; $('share').onclick = share; $('save').onclick = save;
 function home() {
   daily = null; show('title'); const v = Y.villain(today()), k = Y.alive(days, v.n); $('daily').textContent = `Aaj ka villain: ${D.FIGHTERS[v.id].name}` + (Y.done(days, v.n) ? ' ✓' : '') + (k ? ` 🔥${k}` : '');
@@ -372,7 +377,12 @@ addEventListener('pointerdown', () => { if (cfg.sound && !Snd.on) Snd.set(true);
   const rest = { g: has(D.STAGES, q.get('g')) ? q.get('g') : 'set', l: has(D.LEVELS, q.get('l')) ? q.get('l') : 'normal', s: num('s', 1000) };
   if (has(D.FIGHTERS, v) && (rest.s || q.get('x') === '1')) rival = { v, ...rest, x: q.get('x') === '1', n: clean(q.get('n')), r: num('r', 100) };
   else if (has(D.FIGHTERS, a) && has(D.FIGHTERS, b)) rival = { a, b, ...rest };
-  home(); labels(); setTouch(); if (!rival && q.get('d') === '1') openDaily();
+  Ring.setup({ cfg, store, clean, portrait, home, show, vw: () => vw, touch: () => touch, screen: () => screen, say: (text) => { line = { text, t: 0 }; }, pop: (text, size2, col, life) => pop(text, vw / 2, 240, size2, col, life),
+    effects: (k, f, behind) => effects({ cine: null }, f, 0, behind),
+    // A match online starts for everyone at once, so nobody is asked about sound first.
+    roll: (go, now) => { paused = false; $('pause').hidden = true; keys.clear(); padBits = stickBits = 0; line = pops = bubble = null; if (now) { if (cfg.sound) Snd.set(true); go(); } else roll(go); } });
+  $('ringb').onclick = () => { rival = daily = null; Ring.open(); };
+  home(); labels(); setTouch(); if (!rival && q.get('d') === '1') openDaily(); if (Net.clean(q.get('room'))) Ring.open(q.get('room'));
 }
 requestAnimationFrame(frame);
 })();

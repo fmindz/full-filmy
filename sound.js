@@ -1,10 +1,10 @@
 'use strict';
 /* Every sound is made in code, except the clips in voice.js; the music is in music.js. Off until the player turns it on. */
 (() => {
-let ac = null, out, mus, noise, on = false, song = null, talk = null, wait = null, ready = Promise.resolve(); const lines = {};
+let ac = null, out, mus, bed, low = false, noise, on = false, song = null, talk = null, wait = null, ready = Promise.resolve(); const lines = {};
 function boot() {
   if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-  ac = new A(); const lim = ac.createDynamicsCompressor(); lim.threshold.value = -12; lim.connect(ac.destination); out = ac.createGain(); out.gain.value = .55; out.connect(lim); mus = ac.createGain(); mus.gain.value = .3; mus.connect(lim);
+  ac = new A(); const lim = ac.createDynamicsCompressor(); lim.threshold.value = -12; lim.connect(ac.destination); out = ac.createGain(); out.gain.value = .55; out.connect(lim); mus = ac.createGain(); mus.gain.value = .3; bed = ac.createGain(); mus.connect(bed); bed.connect(lim);
   noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   ready = Promise.all(Object.entries(globalThis.Voice || {}).map(([id, b64]) => ac.decodeAudioData(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer).then((b) => { lines[id] = b; }, () => { /* no voice, the caption still shows */ })));
 }
@@ -40,6 +40,8 @@ globalThis.Snd = {
   set(v) { on = v; if (v) { boot(); if (ac) ac.resume(); if (!loop) tune(); } else if (ac) ac.suspend(); },
   // Resolves when the clips can play. Never waits longer than .8 s.
   ready() { return ac && on ? Promise.race([Promise.all([ready, ac.resume()]), new Promise((r) => setTimeout(r, 800))]) : Promise.resolve(); },
+  // The music steps back while a friend is talking.
+  duck(v) { if (!ac || v === low) return; low = v; bed.gain.setTargetAtTime(v ? .3 : 1, ac.currentTime, .12); },
   hush(v) { if (ac && on) v ? ac.suspend() : ac.resume(); },
 };
 })();

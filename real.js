@@ -10,7 +10,7 @@ let stage = 'set', litter = [], holes = [], bulbs = [], tears = [], puffs = [], 
 
 /* ---------- Light ---------- */
 const lampX = () => LAMP[stage].x + Math.sin(swing) * 210;
-const lab = [0, 1].map(() => ({ k: null, s: null })); let tmp = null;
+const lab = [0, 1, 2, 3, 4].map(() => ({ k: null, s: null })); let tmp = null;
 const canvas = (w, h) => { const k = document.createElement('canvas'); k.width = w; k.height = h; return k; };
 // Draws one fighter on his own sheet, then lights him from where the lamp stands. s keeps his outline for the shadow.
 // The outline and the edges are worked out at half size: they are soft anyway, and it saves a phone most of the work.
